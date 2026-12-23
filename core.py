@@ -174,13 +174,16 @@ def _posto_libero(path):
         except FileExistsError: i += 1
 
 
-def _split_pages(path):
+def _split_pages(path, *, all_pages=False):
     """(3.78) un TIFF (o GIF/WebP) con piu' pagine diventa un file per pagina, coi dpi di quella pagina; l'originale va in
     arrivo\\fatte. Ritorna la prima pagina, o None se il file ha una pagina sola.
     (5.32) si chiama quando il file si apre davvero (do_import), non mentre si guarda la cartella: potrebbe essere ancora a meta'.
     Non sovrascrive ne' un originale gia' messo via ne' una pagina in attesa; se qualcosa va storto resta tutto com'era.
     Gli errori di prima li ha segnalati sickn33 (vedi CREDITS.txt)"""
     if not path.lower().endswith(('.tif', '.tiff', '.gif', '.webp')): return None
+    # all_pages returns all generated paths in frame order, or None for a single image.
+    # Dropped files stay in the drop queue, separate from the inbox watcher.
+    folder = os.path.dirname(path)
     nome = os.path.basename(path); fatti = []
     with _PAG_LOCK:
         try:
@@ -195,7 +198,7 @@ def _split_pages(path):
                 for i in big:
                     im.seek(i); dpi = im.info.get('dpi'); fr = im.copy()
                     if fr.mode not in ('RGB', 'L', 'I;16', 'I;16B', 'I;16L', 'RGBA'): fr = fr.convert('RGB')
-                    out = _posto_libero(os.path.join(DIR_ARRIVO, f'{os.path.splitext(nome)[0]}_pag{i + 1:02d}.tif')); fatti.append(out)
+                    out = _posto_libero(os.path.join(folder, f'{os.path.splitext(nome)[0]}_pag{i + 1:02d}.tif')); fatti.append(out)
                     fr.save(out, format='TIFF', **({'dpi': dpi} if dpi else {}))
             os.makedirs(DIR_ARRIVO_FATTE, exist_ok=True)
             via = _posto_libero(os.path.join(DIR_ARRIVO_FATTE, nome)); fatti.append(via)
@@ -208,7 +211,8 @@ def _split_pages(path):
             if not fatti: return None                                      # non si contano nemmeno le pagine: ci prova load_any, come prima
             raise RuntimeError(f'{nome}: its pages could not be separated, the file was left where it is') from e
     log_line(f'arrivo: {nome} ha {len(big)} pagine -> un file per pagina')
-    return fatti[0]
+    # The last reserved path is the archived original.
+    return fatti[:-1] if all_pages else fatti[0]
 
 
 DIR_DROP = LY.path(OUT, 'inbox_dropped')   # (5.03) (4.24) i file trascinati nella colonna OUTPUT (non li vede la modalita' cartella)
@@ -295,7 +299,9 @@ def save_drop(name, data):
     if ext not in DROP_EXT: raise RuntimeError(f'{base}: not an image or a PDF')
     stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')[:-3]
     p = os.path.join(DIR_DROP, f'_drop_{stamp}_{stem}{ext}')
-    with open(p, 'wb') as fh: fh.write(data)
+    with open(p, 'xb') as fh: fh.write(data)
+    if ext in ('.tif', '.tiff'):
+        return _split_pages(p, all_pages=True) or [p]
     if ext != '.pdf': return [p]
     ims = pdf_images(p)
     if not ims:
