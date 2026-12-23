@@ -81,7 +81,7 @@ def fat(radice):
 
     def ren(a, b):
         a, c = vero(a), vero(b)
-        if c_e(c) and c != a: V.remove(c)
+        if c_e(c) and c != a and not (c_e(a) and os.path.samestat(V.stat(a), V.stat(c))): V.remove(c)
         V.rename(a, os.path.join(os.path.dirname(c), os.path.basename(b)))
 
     def no(*a, **k): raise PermissionError(errno.EPERM, 'niente collegamenti')
@@ -151,7 +151,7 @@ def storia(tmp, seme):
     if R.random() < 0.4: foto(k, 'CS_0001_back', '', 'retro')
     suoi = {}; storia_ = []; conta = 0
 
-    K = copie._k if disco else (lambda x: x)               # su quel disco 'Anna/a.png' e 'anna/A.png' sono lo stesso file
+    K = copie._k if disco or os.path.isdir(os.path.join(casa, 'COPIE')) else (lambda x: x)               # su quel disco 'Anna/a.png' e 'anna/A.png' sono lo stesso file
 
     def controlla(finito, prima):
         ora = {K(p): t for p, t in tutti(d).items()}; miei = {K(p) for p in suoi}; ix = copie._indice().get(copie._norm(d), {})
