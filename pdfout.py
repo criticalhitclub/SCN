@@ -157,7 +157,7 @@ class Writer:
         except Exception: pass
 
 
-def write(path, files, title='SCN', producer='SCN', progress=None, texts=None):
+def write(path, files, title='SCN', producer='SCN', progress=None, texts=None, *, strict=False):
     """files: percorsi nell'ordine delle pagine. texts (3.82): {percorso: righe di testo} per il PDF cercabile.
     -> (pagine scritte, [file saltati])"""
     w = Writer(path, title, producer); skipped = []
@@ -167,6 +167,8 @@ def write(path, files, title='SCN', producer='SCN', progress=None, texts=None):
                 img, dpi, icc = load_page(f)
                 w.add(img, dpi, icc, lines=(texts or {}).get(f))
             except Exception as e:
+                if strict:
+                    raise RuntimeError(f'PDF not saved. Check page {i + 1} ({os.path.basename(f)}) and retry. {e}') from e
                 skipped.append((os.path.basename(f), str(e)[:80]))
             if progress: progress(i + 1, len(files))
         return w.close(), skipped
