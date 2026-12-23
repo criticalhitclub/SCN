@@ -234,6 +234,24 @@ def _pdf_png_unfilter(raw, w, bpp):
     return out.tobytes()
 
 
+def _pdf_image_size(data, end, w, h):
+    """Read the placement emitted by pdfout.Writer, including pages with OCR."""
+    if end < 0: return None
+    # In SCN exports the image is followed by an optional font and the
+    # uncompressed content stream. Its final command places /Im0 on the sheet.
+    header = re.compile(rb'endstream\s+endobj\s+(?:\d+ 0 obj\s+<< /Type /Font [^>]+>>\s+endobj\s+)?'
+                        rb'\d+ 0 obj\s+<< /Length (\d{1,9}) >>\s+stream\r?\n').match(data, end)
+    if not header: return None
+    stop = header.end() + int(header[1])
+    if not data.startswith(b'\nendstream', stop): return None
+    command = data[max(header.end(), stop - 128):stop].split(b'\n')[-1]
+    match = re.fullmatch(rb'q (\d+\.\d+) 0 0 (\d+\.\d+) -?[\d.]+ -?[\d.]+ cm /Im0 Do Q', command)
+    if not match: return None
+    width, height = map(float, match.groups())
+    if min(width, height) <= 0 or abs(width * h / (height * w) - 1) > 0.01: return None
+    return width, height
+
+
 def pdf_images(path):
     """(4.24) le immagini dentro un PDF di scansioni (una per pagina, come le fanno scanner e multifunzione) ->
     [(BGR 8 bit, dpi)]. Si prendono le immagini come sono, senza ricomprimerle: JPEG (DCT), JPEG 2000, Flate RGB/grigio.
@@ -275,6 +293,8 @@ def pdf_images(path):
         if img is None: continue
         pw, ph = pages[min(len(out), len(pages) - 1)] if pages else (595.0, 842.0)
         if (w > h) != (pw > ph): pw, ph = ph, pw                      # pagina girata
+        # A small scan can be centered on A4 without filling the page.
+        pw, ph = _pdf_image_size(data, en, w, h) or (pw, ph)
         dx, dy = w / (pw / 72.0), h / (ph / 72.0)
         if abs(dx - dy) > 0.03 * max(dx, dy):                         # pixel non quadrati: tutto al dpi piu' alto
             dmax = max(dx, dy)
