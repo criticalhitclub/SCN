@@ -217,13 +217,13 @@ def pdf_images(path):
     [(BGR 8 bit, dpi)]. Si prendono le immagini come sono, senza ricomprimerle: JPEG (DCT), JPEG 2000, Flate RGB/grigio.
     I dpi vengono dalla pagina; se l'immagine ha i pixel non quadrati (es. 200x400 ppi) si porta tutta al dpi piu' alto."""
     import zlib
-    data = open(path, 'rb').read()
+    with open(path, 'rb') as fh: data = fh.read()
     boxes = [[float(x) for x in m.groups()] for m in re.finditer(rb'/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]', data)]
     pages = [(b[2] - b[0], b[3] - b[1]) for b in boxes if b[2] - b[0] > 10 and b[3] - b[1] > 10]
     out = []
     for m in re.finditer(rb'<<((?:(?!>>\s*stream).)*?/Subtype\s*/Image(?:(?!>>\s*stream).)*?)>>\s*stream\r?\n', data, re.S):
         d = m.group(1); st = m.end()
-        num = lambda k: (lambda mm: int(mm.group(1)) if mm else None)(re.search(rb'/' + k + rb'\s+(\d+)(?!\s+\d+\s+R)', d))
+        num = lambda k: (lambda mm: int(mm.group(1)) if mm else None)(re.search(rb'/' + k + rb'\s+(\d+)\b(?!\s+\d+\s+R\b)', d))
         w, h = num(b'Width'), num(b'Height')
         if not w or not h or w < 64 or h < 64: continue
         ln = num(b'Length'); en = data.find(b'endstream', st)
