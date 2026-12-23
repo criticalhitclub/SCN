@@ -168,7 +168,6 @@ def _split_pages(path):
         n = getattr(im, 'n_frames', 1)
         if n <= 1: im.close(); return
         base = os.path.splitext(os.path.basename(path))[0]
-        dpi = im.info.get('dpi')
         sizes = []
         for i in range(n):
             im.seek(i); sizes.append(im.size[0] * im.size[1])
@@ -176,6 +175,7 @@ def _split_pages(path):
         if len(big) <= 1: im.close(); return
         for i in big:
             im.seek(i)
+            dpi = im.info.get('dpi')
             fr = im.copy()
             if fr.mode not in ('RGB', 'L', 'I;16', 'I;16B', 'I;16L', 'RGBA'): fr = fr.convert('RGB')
             out = os.path.join(DIR_ARRIVO, f'{base}_pag{i + 1:02d}.tif')
