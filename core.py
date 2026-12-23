@@ -943,7 +943,7 @@ class Worker(threading.Thread):
     def do_doc_pdf(self, text=True):
         """(3.82) il PDF del documento aperto: A4, una pagina per foglio, col testo letto sotto l'immagine (cercabile)"""
         import documenti, pdfout
-        pages = [f for f in DOC['pages'] if os.path.isfile(f)]
+        pages = list(DOC['pages'])
         if not pages: raise RuntimeError('Documents: there are no pages yet. Scan a page first.')
         texts = {}
         if text:
@@ -962,7 +962,7 @@ class Worker(threading.Thread):
         self.say('busy', on=True, text=f'Documents: {len(pages)} pages · making the PDF…')
         os.makedirs(DIR_EXPORT, exist_ok=True)
         out = os.path.join(DIR_EXPORT, f'DOC_{datetime.datetime.now():%Y%m%d_%H%M%S}.pdf')
-        n, skipped = pdfout.write(out, pages, title='SCN · ' + datetime.datetime.now().strftime('%Y-%m-%d'), producer='SCN', texts=texts)
+        n, skipped = pdfout.write(out, pages, title='SCN · ' + datetime.datetime.now().strftime('%Y-%m-%d'), producer='SCN', texts=texts, strict=True)
         dout, vuote = DOC['dir'], DOC['vuote']
         log_line(f'documenti: {n} pagine in {dout} · testo su {len(texts)} · vuote saltate {vuote} · PDF {out}')
         doc_new()
