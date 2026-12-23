@@ -160,9 +160,23 @@ def load_any(path):
     return a, dpi
 
 
+def _reserve_file(path):
+    """Crea un file nuovo senza sostituire un originale o una pagina in attesa."""
+    stem, ext = os.path.splitext(path)
+    i = 1
+    while True:
+        candidate = path if i == 1 else f'{stem}_{i}{ext}'
+        try:
+            return open(candidate, 'xb')
+        except FileExistsError:
+            i += 1
+
+
 def _split_pages(path):
     """(3.78) un TIFF (o GIF/WebP) con piu' pagine diventa un file per pagina, stessi dpi; l'originale va in arrivo\\fatte"""
     if not path.lower().endswith(('.tif', '.tiff', '.gif', '.webp')): return
+    created = []
+    im = None
     try:
         im = Image.open(path)
         n = getattr(im, 'n_frames', 1)
@@ -179,14 +193,26 @@ def _split_pages(path):
             fr = im.copy()
             if fr.mode not in ('RGB', 'L', 'I;16', 'I;16B', 'I;16L', 'RGBA'): fr = fr.convert('RGB')
             out = os.path.join(DIR_ARRIVO, f'{base}_pag{i + 1:02d}.tif')
-            fr.save(out, dpi=dpi) if dpi else fr.save(out)
+            with _reserve_file(out) as fh:
+                created.append(fh.name)
+                fr.save(fh, format='TIFF', **({'dpi': dpi} if dpi else {}))
         im.close()
         os.makedirs(DIR_ARRIVO_FATTE, exist_ok=True)
-        import shutil
-        shutil.move(path, os.path.join(DIR_ARRIVO_FATTE, os.path.basename(path)))
+        with _reserve_file(os.path.join(DIR_ARRIVO_FATTE, os.path.basename(path))) as dest:
+            created.append(dest.name)
+        os.replace(path, dest.name)
+        first = created[0]
+        created.clear()
         log_line(f'arrivo: {os.path.basename(path)} ha {len(big)} pagine -> un file per pagina')
+        return first
     except Exception:
+        for f in created:
+            try: os.remove(f)
+            except OSError: pass
         log_line('arrivo, pagine: ' + traceback.format_exc()[-300:])
+        raise
+    finally:
+        if im is not None: im.close()
 
 
 DIR_DROP = LY.path(OUT, 'inbox_dropped')   # (5.03) (4.24) i file trascinati nella colonna OUTPUT (non li vede la modalita' cartella)
@@ -298,11 +324,6 @@ def pending_drops():
 
 
 def pending_arrivals():
-    try:
-        for f in os.listdir(DIR_ARRIVO):
-            if f.lower().endswith(('.tif', '.tiff', '.gif', '.webp')): _split_pages(os.path.join(DIR_ARRIVO, f))
-    except OSError:
-        pass
     try:
         fs = [os.path.join(DIR_ARRIVO, f) for f in os.listdir(DIR_ARRIVO) if f.lower().endswith(IMG_EXT)]
     except OSError:
@@ -1793,6 +1814,8 @@ class Worker(threading.Thread):
             self.say('status', text=f'The "{LY.DIRS["inbox"]}" folder is empty: scan the whole glass with the scanner software and save it in '
                                     f'{LY.display_path("inbox")} (PNG, TIFF or top-quality JPG). It starts automatically when it arrives.')   # (5.03)
             return
+        if os.path.dirname(path) == DIR_ARRIVO:
+            path = _split_pages(path) or path
         sup = FILM.get('supporto')
         if sup == 'pellicola' or (sup == 'auto' and self._looks_film(path, holder=True)):
             return self.do_film(path, FILM.get('tipo', 'auto'), orient=True, auto=auto)
