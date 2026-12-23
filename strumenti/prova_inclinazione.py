@@ -57,6 +57,14 @@ for a in (14, -21, 30):
          abs(inchiostro(out) / inchiostro(gira(blocco, a)) - 1) < 0.06, f'{out.shape[:2]} {inchiostro(out)} / {inchiostro(gira(blocco, a))}')
     out, inf = pulita(s, crop=True)
     dice(f'testo a {a}°, ritagliato', inf['ritagliata'] and abs(out.shape[1] - 720) < 60 and abs(out.shape[0] - 880) < 60, f'{out.shape[:2]}')
+# A partial edge is too short to trigger full-side removal, but can dominate the crop.
+for a in (-21, 21):
+    scan = gira(blocco, a)
+    cv2.line(scan, (80, H - 5), (W // 2, H - 5), 80, 4)
+    out, info = pulita(scan, crop=True)
+    dice(f'Partial glass edge at {a} degrees', info['ritagliata'] and
+         abs(out.shape[1] - 720) < 60 and abs(out.shape[0] - 880) < 60, str(out.shape[:2]))
+
 s = np.full((H, W), 250, np.uint8); testo(s, 60, 100, 1200, 1700); r = D.rotate(s, 21)
 dice('pagina piena: gli angoli non si perdono', abs(inchiostro(r) / inchiostro(s) - 1) < 0.06)
 r = D.straighten_big(s, DPI, 21.0, 250); dice('pagina piena: se non ci sta, la tela resta larga', r.shape[0] > H and r.shape[1] > W, f'{r.shape[:2]}')

@@ -112,19 +112,24 @@ def _no_glass_edge(bgr, dpi, fill):
     return out
 
 
-def straighten_big(bgr, dpi, angle, fill):
+def straighten_big(bgr, dpi, angle, fill, *, with_border=False):
     """(5.33) una pagina molto storta: dritta, con tutto l'inchiostro, e della misura di prima quando ci sta (nel PDF resta in scala)"""
     h, w = bgr.shape[:2]
     r = rotate(_no_glass_edge(bgr, dpi, fill), angle, fill); H, W = r.shape[:2]
     m = cv2.morphologyEx(ink_mask(r, dpi), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
-    if not len(ys) or not len(xs): return r
+    border = None
+    if with_border:
+        border = cv2.boxPoints(((W / 2, H / 2), (w, h), angle))
+    if not len(ys) or not len(xs): return (r, border) if with_border else r
     mg = int(5.0 / 25.4 * dpi); lim = []
     for lo, hi, n, N in ((int(xs[0]), int(xs[-1]), w, W), (int(ys[0]), int(ys[-1]), h, H)):
         if hi - lo + 2 * mg > n: lim.append((0, N)); continue
         p = min(max((N - n) // 2, hi + mg - n), lo - mg); p = min(max(p, 0), max(0, N - n)); lim.append((p, min(N, p + n)))
     (x0, x1), (y0, y1) = lim
-    return r[y0:y1, x0:x1].copy()
+    result = r[y0:y1, x0:x1].copy()
+    if with_border: return result, border - (x0, y0)
+    return result
 
 
 def flatten(bgr, dpi, mode='color'):
@@ -168,10 +173,18 @@ def remove_holes(bgr, dpi, raw=None):
     return out, cnt
 
 
-def crop_small(bgr, dpi, margin_mm=5.0):
+def crop_small(bgr, dpi, margin_mm=5.0, border=None):
     """un foglio piccolo sul vetro: si ritaglia sul contenuto se occupa molto meno della scansione. -> (img, ritagliato)"""
     m = ink_mask(bgr, dpi); h, w = m.shape
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    if border is not None:
+        # Keep the tilted edge of the glass out of the crop estimate only.
+        # Limit the strip to the margin added back below.
+        strip = min(5.0, margin_mm)
+        cv2.polylines(m, [np.rint(border).astype(np.int32)], True, 0, max(1, round(2 * strip * dpi / 25.4)))
+        # Ignore isolated specks while keeping thin lines.
+        k = max(3, round(dpi / 25.4))
+        m[cv2.boxFilter(m, cv2.CV_16U, (k, k), normalize=False) < k + 1] = 0
     ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
     if len(ys) < 10 or len(xs) < 10: return bgr, False
     x0, x1, y0, y1 = int(xs[0]), int(xs[-1]), int(ys[0]), int(ys[-1])
@@ -184,17 +197,24 @@ def clean_page(bgr, dpi, straighten=True, clean=True, holes=True, mode='color', 
     """una pagina pronta. -> (immagine BGR o grigia, dict con quello che e' stato fatto)"""
     info = {'gradi': 0.0, 'buchi': 0, 'ritagliata': False}
     if bgr.ndim == 3 and bgr.shape[2] == 4: bgr = bgr[:, :, :3]
+    border = None
     if straighten:
         a = skew_angle(bgr, dpi)
         if a:
             g = _gray(bgr); fill = int(np.percentile(g, 90))
-            bgr = rotate(bgr, a, fill) if abs(a) <= STORTA else straighten_big(bgr, dpi, a, fill); info['gradi'] = round(a, 2)
+            if abs(a) <= STORTA:
+                bgr = rotate(bgr, a, fill)
+            elif crop:
+                bgr, border = straighten_big(bgr, dpi, a, fill, with_border=True)
+            else:
+                bgr = straighten_big(bgr, dpi, a, fill)
+            info['gradi'] = round(a, 2)
     raw = bgr
     out = flatten(bgr, dpi, mode) if clean else (_gray(bgr) if mode in ('gray', 'bw') else bgr)
     if holes:
         out, info['buchi'] = remove_holes(out, dpi, raw=raw)
     if crop:
-        out, info['ritagliata'] = crop_small(out, dpi)
+        out, info['ritagliata'] = crop_small(out, dpi, border=border)
     return out, info
 
 
