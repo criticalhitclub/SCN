@@ -164,6 +164,21 @@ def load_any(path):
 _PAG_LOCK = threading.Lock()
 
 
+def _tiff_preview(im, index, sizes, reduced):
+    """Treat an untagged frame as a preview only with evidence from a nearby page."""
+    im.seek(index)
+    if max(im.size) > 256: return False
+    small = np.asarray(im.convert('RGB'), dtype=np.int16)
+    h, w = small.shape[:2]
+    for i in (index - 1, index + 1):
+        if not 0 <= i < len(sizes) or i in reduced or sizes[i] < 4 * sizes[index]: continue
+        im.seek(i)
+        if abs(im.width * h / (im.height * w) - 1) > 0.02: continue
+        preview = im.resize((w, h)).convert('RGB')
+        if np.max(np.abs(small - np.asarray(preview))) <= 2: return True
+    return False
+
+
 def _posto_libero(path):
     """(5.32) crea un file vuoto con un nome che non c'e' ancora (scan.tif, scan_2.tif...): cosi' niente si sovrascrive"""
     stem, ext = os.path.splitext(path); i = 1
@@ -187,11 +202,27 @@ def _split_pages(path):
             with Image.open(path) as im:
                 n = getattr(im, 'n_frames', 1)
                 if n <= 1: return None
-                sizes = []
+                sizes, reduced, pages = [], set(), set()
                 for i in range(n):
-                    im.seek(i); sizes.append(im.size[0] * im.size[1])
-                big = [i for i in range(n) if sizes[i] >= 0.25 * max(sizes)]       # le miniature dentro il TIFF non sono pagine
-                if len(big) <= 1: return None
+                    im.seek(i)
+                    sizes.append(im.width * im.height)
+                    if im.format == 'TIFF':
+                        flags = im.tag_v2.get(254, 0)  # NewSubfileType
+                        if flags & 1 or im.tag_v2.get(255) == 2:
+                            reduced.add(i)
+                        elif flags & 2 or 297 in im.tag_v2:
+                            pages.add(i)
+                largest = max(sizes)
+                big = []
+                for i, size in enumerate(sizes):
+                    if i in reduced: continue
+                    if size < 0.25 * largest and i not in pages:
+                        if im.format != 'TIFF': continue
+                        # Untagged previews are common. Only discard a small frame
+                        # if it actually resembles a reduced copy of a larger page.
+                        if _tiff_preview(im, i, sizes, reduced): continue
+                    big.append(i)
+                if not big or big == [0]: return None
                 for i in big:
                     im.seek(i); dpi = im.info.get('dpi'); fr = im.copy()
                     if fr.mode not in ('RGB', 'L', 'I;16', 'I;16B', 'I;16L', 'RGBA'): fr = fr.convert('RGB')
