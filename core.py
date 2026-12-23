@@ -5758,21 +5758,30 @@ ACTIVE_BRIDGES = set()          # ponti TWAIN che questo SCN sta usando adesso: 
 
 
 def _crit_procs():
-    """Processi Python di SCN diversi da questo (e dal suo genitore): [(pid, riga di comando)]."""
+    """Leftover SCN Python processes: [(pid, command line)]. Excludes this one and its parent, any native window
+    (it never holds the scanner) and the helpers and bridges in use. In a .venv each python.exe is a launcher with
+    the real Python as its child, so os.getppid() alone does not reach the window."""
     import subprocess
     # (3.69) i processi dell'app si riconoscono dalla CARTELLA dell'app nella riga di comando (i figli partono tutti con il
     # percorso intero), non piu' da un nome fisso di cartella: cosi' funziona in qualunque cartella venga scompattato il pacchetto
     here = re.escape(HERE.rstrip('\\/') + os.sep).replace("'", "''")
     ps = ("$me=%d; $dad=%d; Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'python.exe' -or $_.Name -eq 'pythonw.exe') "
           "-and $_.CommandLine -match '%s' -and $_.ProcessId -ne $me -and $_.ProcessId -ne $dad } "
-          "| ForEach-Object { '{0}|{1}' -f $_.ProcessId, $_.CommandLine }") % (os.getpid(), os.getppid(), here)
+          "| ForEach-Object { '{0}|{1}|{2}' -f $_.ProcessId, $_.ParentProcessId, $_.CommandLine }") % (os.getpid(), os.getppid(), here)
     r = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True,
                        creationflags=NOWIN, timeout=30)
-    out = []
+    procs = {}
     for ln in (r.stdout or '').splitlines():
-        pid, _, cmd = ln.partition('|')
-        if pid.strip().isdigit(): out.append((int(pid), cmd))
-    return out
+        pid, _, rest = ln.partition('|')
+        dad, _, cmd = rest.partition('|')
+        if pid.strip().isdigit() and dad.strip().isdigit(): procs[int(pid)] = (int(dad), cmd)
+    used = set(CUTPOOL.pids) | set(ACTIVE_BRIDGES)    # helpers and bridges in use, with their children
+    while True:
+        kids = {pid for pid, (dad, _) in procs.items() if dad in used and pid not in used}
+        if not kids: break
+        used |= kids
+    return [(pid, cmd) for pid, (_, cmd) in procs.items()
+            if pid not in used and not re.search(r'(^|[\\/\s"])window\.py(["\s]|$)', cmd)]
 
 
 def _pid_alive(pid):
