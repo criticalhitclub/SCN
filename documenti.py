@@ -44,6 +44,10 @@ def is_blank(bgr, dpi):
     return float(m.mean()) < 0.0006
 
 
+# La ricerca fine originale arriva a 6 + 0,5 gradi.
+_SMALL_SKEW = 6.5
+
+
 def skew_angle(bgr, dpi):
     """gradi di cui la pagina e' ruotata (positivo = antiorario), dalle righe di testo. 0 se non si capisce."""
     f = min(1.0, 75.0 / max(dpi, 1))
@@ -59,16 +63,34 @@ def skew_angle(bgr, dpi):
     cand = np.arange(-6.0, 6.01, 0.5); sc = [score(a) for a in cand]
     a0 = float(cand[int(np.argmax(sc))])
     fine = np.arange(a0 - 0.5, a0 + 0.51, 0.1); sf = [score(a) for a in fine]
+    # Un quaderno sul vetro puo' superare i 6 gradi. Il rettangolo dell'inchiostro
+    # suggerisce un solo altro angolo, da confermare con le righe del testo.
+    # Ignora il bordo del vetro solo nella stima, mai nell'immagine salvata.
+    margin = 10  # circa 3 mm a 75 dpi
+    inner = m[margin:-margin, margin:-margin]
+    if inner.size and cv2.countNonZero(inner) >= 0.002 * m.size:
+        _, (rw, rh), angle = cv2.minAreaRect(cv2.findNonZero(inner))
+        angle = (angle + 45) % 90 - 45
+        if min(rw, rh) >= 75 and _SMALL_SKEW < abs(angle) <= 35:
+            wide = np.arange(angle - 0.8, angle + 0.81, 0.1)
+            scores = [score(a) for a in wide]
+            i = int(np.argmax(scores))
+            if abs(wide[i]) > _SMALL_SKEW and scores[i] > 2 * max(max(sc), max(sf)):
+                return -float(wide[i])
     best = float(fine[int(np.argmax(sf))])
     if max(sf) < 1.15 * score(0.0) or abs(best) < 0.12: return 0.0     # gia' dritta, o niente righe chiare
     return -best                                                       # la pagina e' ruotata dell'opposto di cio' che la raddrizza
 
 
 def rotate(bgr, angle, fill=255):
-    """ruota di pochi gradi tenendo la misura; i triangoli scoperti diventano bianchi"""
+    """per inclinazioni forti allarga la tela per conservare gli angoli; i triangoli scoperti diventano bianchi"""
     if abs(angle) < 1e-3: return bgr
     h, w = bgr.shape[:2]
     M = cv2.getRotationMatrix2D((w / 2, h / 2), -angle, 1.0)
+    if abs(angle) > _SMALL_SKEW:
+        nw, nh = np.ceil(np.abs(M[:, :2]) @ [w, h]).astype(int)
+        M[:, 2] += ((nw - w) / 2, (nh - h) / 2)
+        w, h = int(nw), int(nh)
     return cv2.warpAffine(bgr, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT,
                           borderValue=(fill, fill, fill) if bgr.ndim == 3 else fill)
 
@@ -114,10 +136,17 @@ def remove_holes(bgr, dpi, raw=None):
     return out, cnt
 
 
-def crop_small(bgr, dpi, margin_mm=5.0):
+def crop_small(bgr, dpi, margin_mm=5.0, glass=None):
     """un foglio piccolo sul vetro: si ritaglia sul contenuto se occupa molto meno della scansione. -> (img, ritagliato)"""
     m = ink_mask(bgr, dpi); h, w = m.shape
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    if glass is not None:
+        # Dopo la rotazione il bordo del vetro cade dentro la pagina e sembra
+        # inchiostro. Escludilo solo dalla maschera del ritaglio (margine 5 mm).
+        cv2.polylines(m, [glass], True, 0, max(2, round(6 * dpi / 25.4)))
+        # Ignora polvere isolata, senza cancellare i tratti sottili di una riga.
+        k = max(3, round(dpi / 25.4))  # 1 mm
+        m[cv2.boxFilter(m, cv2.CV_16U, (k, k), normalize=False) < k + 1] = 0
     ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
     if len(ys) < 10 or len(xs) < 10: return bgr, False
     x0, x1, y0, y1 = int(xs[0]), int(xs[-1]), int(ys[0]), int(ys[-1])
@@ -130,17 +159,22 @@ def clean_page(bgr, dpi, straighten=True, clean=True, holes=True, mode='color', 
     """una pagina pronta. -> (immagine BGR o grigia, dict con quello che e' stato fatto)"""
     info = {'gradi': 0.0, 'buchi': 0, 'ritagliata': False}
     if bgr.ndim == 3 and bgr.shape[2] == 4: bgr = bgr[:, :, :3]
+    glass = None
     if straighten:
         a = skew_angle(bgr, dpi)
         if a:
             g = _gray(bgr); fill = int(np.percentile(g, 90))
+            h, w = bgr.shape[:2]
             bgr = rotate(bgr, a, fill); info['gradi'] = round(a, 2)
+            if crop and abs(a) > _SMALL_SKEW:
+                center = (bgr.shape[1] / 2, bgr.shape[0] / 2)
+                glass = np.rint(cv2.boxPoints((center, (w, h), a))).astype(np.int32)
     raw = bgr
     out = flatten(bgr, dpi, mode) if clean else (_gray(bgr) if mode in ('gray', 'bw') else bgr)
     if holes:
         out, info['buchi'] = remove_holes(out, dpi, raw=raw)
     if crop:
-        out, info['ritagliata'] = crop_small(out, dpi)
+        out, info['ritagliata'] = crop_small(out, dpi, glass=glass)
     return out, info
 
 
