@@ -37,6 +37,9 @@ Special thanks to TheTartalex (https://github.com/TheTartalex)
   - SETTINGS and FOLDER windows, single-channel black and white, 16-bit export, prints over 1200 dpi, film frames
     retouched again from the 16-bit scan, ARM computers;
   - SCN.command that runs SCN.sh, and the checks for Rosetta and for 32-bit Linux.
+  And in SCN 5.34: opening photos in Photoshop and other programs and taking back what is saved there, layered PSD, Lightroom
+  and LightCraft catalogs, the second monitor, Digital ICE from the masterflex project, Nikon Coolscan feeders, the neutral white
+  eyedropper, and the Windows installers.
 
 Thanks to sickn33 (https://github.com/sickn33)
   Found and reported, with proposed fixes (pull requests #2, #3 and #4, December 2026), three faults in reading files
@@ -61,6 +64,9 @@ Film: roll colour and infrared dust cleaning
     was rebuilt.
   The code in SCN is written for SCN; the idea of the roll classes comes from Kodak Digital EyeTech, the infrared
   cleaning from Digital ICE as described by openICE and nkscan.
+  SCN 5.34 (ice.py) uses the infrared engine of that project, which follows nkscan (https://github.com/activexray/nkscan,
+  src/dust.rs, MIT licence), a rewrite of the Digital ICE steps reconstructed by openICE
+  (https://github.com/marcinz606/openICE). No openICE code is included.
 
 ITALIANO
 

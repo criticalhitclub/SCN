@@ -7,7 +7,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 T_START = time.time()
-VERSION = '5.33'
+VERSION = '5.34'
 JXL_OK = None                 # JPEG XL: componente pillow-jxl presente? (si controlla all'avvio)
 
 
@@ -185,6 +185,7 @@ class Hub:
         self.preview = None; self.preview_ver = 0; self.preview_size = None
         self.preview_raw = None; self.film_live = False; self.film_geo = []; self.film_pv = None; self.film_kind = None
         self.boxes = []; self.bg = None; self.contrast = None; self.reviewed = False; self.source = None
+        self.viste = set(); self.secondo = {'name': None, 'params': None, 'box': None}; self.zona = None      # (5.34) il secondo monitor
         self.preview_img = None                            # (3.49) anteprima vera, per il clic sulla foto
         self.ready = False                                # True quando la pulizia iniziale dello scanner e' finita
         sc = self.state.setdefault('scanner', {'backend': 'wia', 'id': None, 'name': ''})
@@ -330,8 +331,13 @@ class Hub:
                         results=self.results[:60], contrast=self.contrast, reviewed=self.reviewed,
                         t0=self.job_t0, pending_fronts=len(self.fronts()), device=self.device_json(),
                         first_run=not self.state.get('setup_done'), film_preview=self.film_live,
-                        has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None),
-                        nomi=core.nomi_load(), iptc=__import__('iptc').segnate(), rit=rit_json(), layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=cond_json())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
+                        has_raw=self.preview_raw is not None, film_geo=self.film_geo, fkind=getattr(self, 'film_kind', None), feeder=self.feeder(), viste=len(self.viste), due=bool(self.state.get('due')), secondo=self.secondo, zona=dict(q=self.zona['q'], dpi=self.zona['dpi']) if self.zona and self.zona['pv'] == self.preview_ver else None,
+                        nomi=core.nomi_load(), iptc=__import__('iptc').segnate(), rit=rit_json(), ed=ed_json(), layout=LY.public_info(), update=dict(UPDATE) or None, agg=agg_json(), cond=cond_json())                         # (5.29) versione nuova                                                        # (5.03) i nomi dell'archivio per la pagina
+
+    def feeder(self):
+        """(5.34) sul vetro c'e' la pellicola del caricatore di uno scanner per pellicola: 'striscia', 'diapo' o None"""
+        car = (getattr(self.worker, 'film', None) or {}).get('car') if self.film_live else None
+        return car['tipo'] if car and car.get('espelle') else None
 
     def device_json(self):
         sc = self.state.get('scanner') or {}; info = self.info()
@@ -442,7 +448,7 @@ class Hub:
         out = []
         for b in self.boxes:
             (cx, cy), (w, h), a = b['rect']
-            out.append(dict(cx=cx, cy=cy, w=w, h=h, a=a, on=b['on'], state=b.get('state', 'todo' if b['on'] else 'off'), fi=b.get('fi'), pv=b.get('pv')))
+            out.append(dict(cx=cx, cy=cy, w=w, h=h, a=a, on=b['on'], state=b.get('state', 'todo' if b['on'] else 'off'), fi=b.get('fi'), pv=b.get('pv'), name=b.get('name')))
         return out
 
     def fronts(self):
@@ -580,6 +586,22 @@ class Hub:
                                           source=src[0] if src else None, src_dpi=src[1] if src else None)))
         self.source = None
 
+    def cmd_neutro(self, x, y):
+        """(5.34) CONTAGOCCE sull'anteprima della pellicola: il punto toccato (0-1) doveva essere bianco o grigio -> temp e tint per tutto il rullino"""
+        import film, numpy as np
+        F = getattr(self.worker, 'film', None)
+        if self.busy or not self.film_live or not F: return {'error': 'nopreview'}
+        arr, pl = F['arr'], F['plan']; st = pl.get('stats'); H, W = arr.shape[:2]; px, py = float(x) * W, float(y) * H; r = max(1, int(F['pdpi'] / 25.4 * .15))
+        if st is None or pl.get('kind') == 'bn': return {'error': 'bn' if pl.get('kind') == 'bn' else 'nopreview'}
+        i = next((k for k, f in enumerate(pl['frames']) if cv2.pointPolygonTest(np.float32(f['corners']), (px, py), False) >= 0), None)
+        if i is None: return {'error': 'fuori'}
+        lin = lambda a: film.linearize(film.fix_endian(np.ascontiguousarray(a)).astype(np.float32) / F['mx'], pl['gamma'])
+        v = lin(arr[max(0, int(py) - r):int(py) + r + 1, max(0, int(px) - r):int(px) + r + 1]).reshape(-1, 3).mean(0); s = film.frame_stats(st, i)
+        if v.max() > .985 and s['kind'] == 'diapo': return {'error': 'pieno'}
+        au = film.measure_auto(film._inner(lin(film.extract_patch(arr, np.array(pl['frames'][i]['corners']))[0])), s) if core.FILM.get('autoimg') else None
+        t, ti = film.neutro_qui(v, s, float(core.FILM.get('contrasto', 1.0) or 1.0), au); q = lambda k: round(max(-1.0, min(1.0, k)) * 20) / 20
+        return {'ok': True, 'temp': q(t), 'tinta': q(ti), 'oltre': max(abs(t), abs(ti)) > 1.05}
+
     def cmd_rescan(self):
         """(4.57) RESCAN: le stesse foto (i riquadri sul vetro, come sono adesso) scansionate di nuovo, senza preview"""
         if self.busy: return
@@ -603,6 +625,20 @@ class Hub:
     def cmd_film_reanalyze(self, job='film_reanalyze'):
         if self.busy or not self.film_live: return
         self.set_busy(True); self.worker.jobs.put((job, {}))
+
+    def cmd_zona(self, q):
+        """(5.34) dal secondo monitor: la zona inquadrata sul vetro (parti da 0 a 1) si rilegge nitida"""
+        if self.busy: return {'ok': False, 'msg': 'BUSY'}
+        if self.film_live or self.source or self.preview is None or core.CFG.get('backend') == 'cartella': return {'ok': False, 'msg': 'ONLY FOR PRINTS ON THE GLASS'}
+        x, y = (max(0.0, min(.98, _num(v, 0))) for v in q[:2]); w, h = max(.02, min(1 - x, _num(q[2], 1))), max(.02, min(1 - y, _num(q[3], 1)))
+        bw, bh = self.preview_size[0] / core.PREVIEW_DPI, self.preview_size[1] / core.PREVIEW_DPI; lim = min(600, self.print_max(), 3600 / max(w * bw, h * bh))
+        dpi = max((d for d in (150, 200, 300, 400, 600) if d <= lim), default=150)
+        self.set_busy(True); self.worker.jobs.put(('zona', dict(area=[x * bw, y * bh, w * bw, h * bh], dpi=dpi, q=[x, y, w, h], pv=self.preview_ver))); return {'ok': True, 'dpi': dpi}
+
+    def cmd_espelli(self):
+        """(5.34) EJECT: la pellicola o la diapositiva esce dal caricatore"""
+        if self.busy or not self.feeder(): return
+        self.set_busy(True); self.worker.jobs.put(('espelli', {}))
 
     def cmd_stop(self):
         if not self.busy: return
@@ -630,6 +666,8 @@ class Hub:
                 self.push('speed', tab=core.film_speed())
         elif kind == 'frac':
             self.push('frac', **kw)
+        elif kind == 'zona':                                 # (5.34)
+            self.zona = kw; self.push('zona', q=kw['q'], dpi=kw['dpi'])
         elif kind == 'scanner_stuck':
             self.push('scanner_stuck', on=bool(kw.get('on')))
         elif kind == 'preview':
@@ -637,10 +675,12 @@ class Hub:
         elif kind == 'step':
             b = self.boxes[kw['idx']]; b['state'] = 'doing'
             self.push('box_state', idx=kw['idx'], state='doing')
+            if kw.get('n', 0) > self.progress[1]:                    # (5.34) il caricatore di diapositive: quante sono si scopre strada facendo
+                self.progress = (self.progress[0], kw['n']); self.push('progress', i=self.progress[0], n=self.progress[1])
             self.set_status(kw['text'])
         elif kind == 'done_one':
             if 0 <= kw['idx'] < len(self.boxes):
-                self.boxes[kw['idx']]['state'] = 'done'; self.push('box_state', idx=kw['idx'], state='done')
+                self.boxes[kw['idx']].update(state='done', name=kw['name']); self.push('box_state', idx=kw['idx'], state='done', name=kw['name'])      # (5.34) il nome: il secondo monitor sa che foto e'
             self.progress = (min(self.progress[0] + 1, self.progress[1]), self.progress[1])
             self.push('progress', i=self.progress[0], n=self.progress[1])
             r = dict(name=kw['name'], note=kw.get('note', ''), warn=bool(kw.get('warn')), k=kw['k'], secs=kw['secs'],
@@ -741,7 +781,7 @@ class Hub:
         if kw.get('film') and kw.get('restyle'):
             self.push('preview', ver=self.preview_ver, size=self.preview_size, boxes=self.boxes_json(), contrast=True,
                       reviewed=self.reviewed, film=self.film_live, has_raw=self.preview_raw is not None, geo=self.film_geo,
-                      fkind=self.film_kind, reanalyzed=True, restyle=True)
+                      fkind=self.film_kind, reanalyzed=True, restyle=True, feeder=self.feeder())
             return
         if kw.get('film'):
             with self.lock:
@@ -772,7 +812,7 @@ class Hub:
                                 + '. Drag a box to move it (Shift: all), arrows to fine-tune, then SCAN.')
             self.push('preview', ver=self.preview_ver, size=self.preview_size, boxes=self.boxes_json(), contrast=True,
                       reviewed=self.reviewed, film=self.film_live, has_raw=self.preview_raw is not None, geo=self.film_geo,
-                      fkind=self.film_kind, reanalyzed=bool(kw.get('reanalyzed')))
+                      fkind=self.film_kind, reanalyzed=bool(kw.get('reanalyzed')), feeder=self.feeder())
             return
         self.film_live = False
         with self.lock:
@@ -1034,6 +1074,37 @@ def rit_avvia():
             HUB.set_status(f"Preset {st['nome']}: {st['fatti'] - st['errori']} photo{'s' if st['fatti'] - st['errori'] != 1 else ''} ready." + (f" {st['errori']} not done: see log.txt." if st['errori'] else ''), 'warn' if st['errori'] else 'ok')
     ritocco.OCCUPATO = lambda: bool(HUB.busy); ritocco.FATTA[0] = fatta; ritocco.PRIMA[0] = prima; ritocco.AVVISA[0] = avvisa
     ritocco.spegni(); ritocco.riprendi()
+
+
+def nome_ok(n): return isinstance(n, str) and bool(re.fullmatch(r'CS_\d{4,}', n) or core.FILM_NOME.fullmatch(n))   # (5.34)
+
+
+def ed_json(sicuro=False):
+    """(5.34) il programma che apre le foto, per la pagina: nessun percorso da usare, solo quello che si vede"""
+    import apri_con
+    try:
+        L = apri_con.trovati(sicuro); e = apri_con.scelta(HUB.state); st = HUB.state.get('editor') or {}
+        return dict(nome=e and e['nome'], path=e and e['path'], fmt=st.get('fmt') or '', proprio=e and e['proprio'], nativi=bool(e and e.get('nativi')), auto=bool(not e or e['auto']), lista=[x['nome'] for x in L], esterne=apri_con.modificate())
+    except Exception: log_line('programma delle foto: ' + traceback.format_exc()[-300:]); return dict(nome=None, lista=[], esterne=[], fmt='', auto=True)
+
+
+def ed_avvia():
+    """(5.34) le foto salvate in Photoshop (o in un altro programma) tornano in SCN: scheda, anteprima, copie. E le risposte dei cataloghi"""
+    import apri_con, catalogo
+    def fatta(nome, p):
+        import copie; copie.sveglia()
+        make_thumb(p, nome); v = int(time.time() * 1000); card = next((x for x in HUB.results if x['name'] == nome), None)
+        try:
+            with open(os.path.join(core.DIR_ORIG, nome + '.json'), encoding='utf-8') as fh: rest = json.load(fh).get('summary') or ''   # tornata a una scansione gia' ritoccata in SCN
+        except (OSError, ValueError): rest = ''
+        if card is not None: card.update(v=v, rest=rest)
+        HUB.push('ritoccata', name=nome, v=v, rest=rest); HUB.push('editor', ed=ed_json())
+    def attendi(nome):
+        core.extras_wait(nome)
+        if film_paths(nome): HUB.worker._bg_wait()
+    dice = lambda t, k='ok': HUB.busy or HUB.set_status(t, k)
+    apri_con.FATTA[0] = fatta; apri_con.ATTENDI[0] = attendi; apri_con.DICE[0] = catalogo.DICE[0] = dice; catalogo.CAMBIA[0] = lambda: HUB.push('catalogo')
+    apri_con.guarda(); catalogo.guarda()
 
 
 def log_rows(limit=3000):
@@ -1373,14 +1444,19 @@ def rest_thumb(name):
     return dst
 
 
-def view_jpeg(name, src, w):
-    """foto intera rimpicciolita su fondo scuro, per il confronto: src 'orig' (pronte) o 'rest' (restaurate)"""
-    # (3.60) originale in 'originali' e restaurata in 'pronte'; le foto della 3.58-3.59: originale in pronte, copia in restaurate
+def _view_file(name, src):
     fp = film_paths(name)
     if fp: f = fp[1] if src == 'rest' else core.rest_files(name)[1][:-4] + '.jpg'     # (5.32) pellicola: il JPG di adesso e quello com'era
     else: f = os.path.join(core.DIR_REST if src == 'rest' else core.DIR_ORIG, name + '.png')
     if not os.path.exists(f): f = fp[1] if fp else os.path.join(DIR_PRONTE, name + '.png')
-    if not os.path.exists(f): return None
+    return f if os.path.exists(f) else None
+
+
+def view_jpeg(name, src, w):
+    """foto intera rimpicciolita su fondo scuro, per il confronto: src 'orig' (pronte) o 'rest' (restaurate)"""
+    # (3.60) originale in 'originali' e restaurata in 'pronte'; le foto della 3.58-3.59: originale in pronte, copia in restaurate
+    f = _view_file(name, src)
+    if not f: return None
     # (5.0) il confronto riaperto (o la stessa foto chiesta di nuovo) non rifa' tutto: si tiene l'ultima manciata di JPEG,
     # riconosciuti da file, data di modifica, peso e misura (un file cambiato ha un'altra chiave e si rifa')
     try:
@@ -1927,7 +2003,12 @@ class Handler(BaseHTTPRequestHandler):
                 pagina = open(os.path.join(HERE, 'ui.html'), 'rb').read()      # (5.32) con la lingua scelta con la bandierina, se SCN la sa
                 return self._send(200, pagina.replace(b'<html lang="en">', f'<html lang="en" data-lingua="{lingua.scelta()}">'.encode(), 1), 'text/html; charset=utf-8')
             if p == '/events':
-                return self.events()
+                v_ = parse_qs(u.query).get('secondo'); return self.events(v_[0][:40] if v_ else None)
+            if p == '/secondo':                                     # (5.34) la finestra del secondo monitor: carattere e lingua sono quelli della pagina di sempre
+                import lingua
+                ui = open(os.path.join(HERE, 'ui.html'), encoding='utf-8').read(); car = re.search(r"@font-face\{font-family:'Inter SCN'[^}]*\}", ui); lg = re.search(r'<svg viewBox="0 0 2272\.63.*?</svg>', ui, re.S)
+                pag = open(os.path.join(HERE, 'secondo.html'), encoding='utf-8').read().replace('/*CARATTERE*/', car.group(0) if car else '').replace('<!--LOGO-->', lg.group(0) if lg else 'SCN')
+                return self._send(200, pag.replace('data-lingua=""', f'data-lingua="{lingua.scelta()}"', 1), 'text/html; charset=utf-8')
             if p == '/api/temi':
                 return self._send(200, {'temi': list_themes()})
             if p.startswith('/temi/') and p.endswith('.css'):
@@ -2119,6 +2200,28 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/scan': h.cmd_scan()
             elif p == '/api/rescan': h.cmd_rescan()
             elif p == '/api/stop': h.cmd_stop()
+            elif p == '/api/espelli': h.cmd_espelli()
+            elif p == '/api/zona': return self._send(200, h.cmd_zona(data.get('q') if isinstance(data.get('q'), list) and len(data['q']) == 4 else [0, 0, 1, 1]))
+            elif p == '/api/secondo':                            # (5.34) la finestra di sempre dice al secondo monitor che cosa mostrare
+                if data.get('via'):
+                    for q_ in list(h.viste):
+                        if q_.vista == data['via']: q_.put(None)
+                if 'aperta' in data: h.state['due'] = bool(data['aperta']); save_state(h.state)
+                if any(k in data for k in ('name', 'box')):
+                    n_ = data.get('name'); h.secondo = {'name': os.path.basename(n_) if isinstance(n_, str) and n_ else None, 'params': data.get('params') if isinstance(data.get('params'), dict) else None, 'box': data.get('box') if isinstance(data.get('box'), int) else None}
+                    h.push('secondo', secondo=h.secondo)
+            elif p == '/api/secondo_img':
+                import secondo
+                q_ = [_num(v, 0) for v in (data.get('q') or [0, 0, 1, 1])][:4]; mx_ = int(max(200, min(3000, _num(data.get('max'), 1600)))); nm = os.path.basename(data.get('name') or '')
+                try:
+                    if not nm: return self._send(200, secondo.vetro(h, q_, mx_))
+                    fo, fr = _view_file(nm, 'orig'), _view_file(nm, 'rest')
+                    if not fr: return self._send(200, {'ok': False})
+                    return self._send(200, secondo.foto(core, fo, fr, nm, data.get('params') if isinstance(data.get('params'), dict) else None, q_, mx_, bool(data.get('prima'))))
+                except Exception as e:
+                    log_line('secondo monitor: ' + traceback.format_exc()[-400:]); return self._send(200, {'ok': False, 'error': str(e)[:200]})
+            elif p == '/api/monitor':
+                import secondo; return self._send(200, {'profilo': secondo.profilo_monitor(_num(data.get('x'), 0), _num(data.get('y'), 0))})
             elif p == '/api/lingua':                         # (5.32) la bandierina in alto
                 import lingua; lingua.scegli(data.get('lingua'))
             elif p == '/api/settings':
@@ -2240,6 +2343,8 @@ class Handler(BaseHTTPRequestHandler):
                 h.cmd_film_reanalyze()
             elif p == '/api/pick':
                 return self._send(200, h.cmd_pick(data.get('x', 0), data.get('y', 0)))
+            elif p == '/api/neutro':                         # (5.34)
+                return self._send(200, h.cmd_neutro(_num(data.get('x'), 0), _num(data.get('y'), 0)))
             elif p == '/api/boxes':
                 if h.busy: return self._send(409, {'error': 'busy'})
                 nb = []
@@ -2248,10 +2353,10 @@ class Handler(BaseHTTPRequestHandler):
                     return (bool(o.get('on')) == bool(b['on']) and abs(ox - b['cx']) < 0.6 and abs(oy - b['cy']) < 0.6
                             and abs(ow - b['w']) < 0.6 and abs(oh - b['h']) < 0.6 and abs(oa - b['a']) < 0.2)
                 for b in data.get('boxes', []):
-                    st_ = 'todo' if b['on'] else 'off'
+                    st_ = 'todo' if b['on'] else 'off'; nome_ = None
                     for o in h.boxes:
-                        if _same(o, b) and o.get('state') in ('done', 'todo', 'off'): st_ = o['state']; break
-                    nb.append({'rect': ((b['cx'], b['cy']), (b['w'], b['h']), b['a']), 'on': bool(b['on']), 'state': st_,
+                        if _same(o, b) and o.get('state') in ('done', 'todo', 'off'): st_ = o['state']; nome_ = o.get('name'); break
+                    nb.append({'name': nome_, 'rect': ((b['cx'], b['cy']), (b['w'], b['h']), b['a']), 'on': bool(b['on']), 'state': st_,
                                'fi': b.get('fi') if isinstance(b.get('fi'), int) else None, 'pv': b.get('pv')})
                 h.boxes = nb; h.reviewed = True; h.push('boxes', boxes=h.boxes_json())
             elif p == '/api/log':
@@ -2303,6 +2408,47 @@ class Handler(BaseHTTPRequestHandler):
                     else: return self._send(400, {'error': 'bad action'})
                 except ValueError as e: return self._send(200, dict(copie.info(), ok=False, msg=str(e)))
                 return self._send(200, dict(copie.info(), ok=not msg, msg=msg))
+            elif p == '/api/editor':                                     # (5.34) SETTINGS: il programma che apre le foto. Il percorso non arriva mai dalla pagina
+                import apri_con
+                act = data.get('action'); e = dict(h.state.get('editor') or {}); msg = ''; L = apri_con.trovati(act == 'stato')
+                if act == 'usa':
+                    x = next((x for x in L if x['nome'] == data.get('nome')), None)
+                    if not x: return self._send(400, {'error': 'bad program'})
+                    e.update(path=x['path'], nome=x['nome']); e.pop('fmt', None)
+                elif act == 'auto': e = {}
+                elif act == 'fmt':
+                    if data.get('fmt') not in ('', *apri_con.EST): return self._send(400, {'error': 'bad format'})
+                    e['fmt'] = data['fmt']
+                elif act == 'scegli':
+                    got = apri_con.scegli_a_mano()
+                    if got is None: msg = 'NO SYSTEM WINDOW HERE'
+                    elif got: e = dict(path=got, nome=next((x['nome'] for x in L if os.path.normcase(x['path']) == os.path.normcase(got)), None) or os.path.splitext(os.path.basename(got))[0])
+                elif act != 'stato': return self._send(400, {'error': 'bad action'})
+                if act != 'stato' and e != (h.state.get('editor') or {}): h.state['editor'] = e; save_state(h.state)
+                j = ed_json(); h.push('editor', ed=j); return self._send(200, dict(ok=not msg, ed=j, msg=msg))
+            elif p == '/api/editor_apri':                                # (5.34) apre una o piu' foto nel programma scelto
+                import apri_con
+                nn = [n for n in dict.fromkeys(data.get('names') or []) if isinstance(n, str) and nome_ok(n) and apri_con.finita(n) and os.path.exists(apri_con.finita(n))]; e = apri_con.scelta(h.state)
+                if not nn: return self._send(200, {'ok': False, 'msg': 'NO PHOTO TO OPEN'})
+                if len(nn) > 20: return self._send(200, {'ok': False, 'msg': 'AT MOST 20 PHOTOS AT A TIME'})
+                if not e: return self._send(200, {'ok': False, 'manca': True, 'msg': 'CHOOSE THE PROGRAM FIRST'})
+                apri_con.apri(nn, e); return self._send(200, {'ok': True})
+            elif p == '/api/editor_torna':                               # (5.34) via le modifiche dell'altro programma: di nuovo la scansione
+                import apri_con, ritocco
+                n = str(data.get('name'))
+                if not nome_ok(n) or not apri_con.modificata(n): return self._send(200, {'ok': False, 'msg': 'NOTHING TO UNDO'})
+                try:
+                    apri_con.ATTENDI[0](n)
+                    with ritocco.LAVORO: f = apri_con.torna(n)
+                except Exception as x: log_line(f'{n}, ritorno: ' + traceback.format_exc()[-400:]); return self._send(200, {'ok': False, 'msg': 'NOT DONE: SEE LOG.TXT'})
+                apri_con.FATTA[0](n, f); return self._send(200, {'ok': True})
+            elif p == '/api/catalogo':                                   # (5.34) le scansioni in un catalogo di Lightroom o di LightCraft
+                import catalogo
+                act = data.get('action'); sel = [n for n in data.get('nomi') or [] if isinstance(n, str)]; k = data.get('prog') if data.get('prog') in catalogo.NOMI else None
+                if act == 'stato': return self._send(200, catalogo.stato(sel, k, data.get('cat')))
+                if act == 'scegli' and k: return self._send(200, dict(catalogo.scegli(k, 'dove' if data.get('cosa') == 'dove' else 'cat'), nuovo=data.get('cosa') == 'dove'))
+                if act == 'manda' and k: return self._send(200, catalogo.manda(k, data.get('quali'), sel, bool(data.get('nuovo')), data.get('cat'), data.get('nome'), data.get('album'), bool(data.get('retri'))))
+                return self._send(400, {'error': 'bad action'})
             elif p == '/api/modelli':
                 # (5.32) i modelli AI: scarica / controlla / ferma / elimina, e la cartella
                 import modelli
@@ -2841,10 +2987,13 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if blocca: blocca.release()
 
-    def events(self):
-        q = queue.Queue()
-        with HUB.lock: HUB.clients.append(q)
-        HUB.pinged = True; HUB.last_ping = time.time()
+    def events(self, vista=None):
+        q = queue.Queue(); q.vista = vista
+        with HUB.lock:
+            HUB.clients.append(q)
+            if vista: HUB.viste.add(q)                          # (5.34) il secondo monitor guarda e basta: da solo non tiene acceso SCN
+        if vista: HUB.push('viste', n=len(HUB.viste))
+        else: HUB.pinged = True; HUB.last_ping = time.time()
         try:
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream'); self.send_header('Cache-Control', 'no-store')
@@ -2853,6 +3002,7 @@ class Handler(BaseHTTPRequestHandler):
             while True:
                 try:
                     msg = q.get(timeout=10)
+                    if msg is None: break                       # (5.34) la seconda finestra ha detto che si chiude
                     self.wfile.write(f'data: {msg}\n\n'.encode())
                 except queue.Empty:
                     self.wfile.write(b': ka\n\n')
@@ -2862,6 +3012,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             with HUB.lock:
                 if q in HUB.clients: HUB.clients.remove(q)
+                HUB.viste.discard(q)
+            if vista: HUB.push('viste', n=len(HUB.viste))
 
 
 # ------------------------------------------------------------------ avvio
@@ -3288,7 +3440,7 @@ def watchdog():
     told = False
     while True:
         time.sleep(5)
-        if HUB.clients:
+        if len(HUB.clients) > len(HUB.viste):
             HUB.last_ping = time.time(); HUB.pinged = True; told = False
         gone = time.time() - HUB.last_ping
         if not HUB.pinged or gone < 25: continue
@@ -3541,7 +3693,7 @@ if __name__ == '__main__':
     HUB.status, HUB.status_kind = 'Starting: freeing the scanner…', 'warn'
     try:                                               # (5.33) i file provvisori rimasti se SCN o il PC si e' spento a meta' di una scrittura
         import upath
-        n_ = sum(upath.pulisci(d_) for d_ in {DIR_PRONTE, DIR_MINI, core.DIR_GREZZE, core.DIR_ORIG, core.DIR_REST, core.DIR_MASTER, LY.path(core.OUT, 'cut_film'), LY.path(core.OUT, 'uncut_film')})
+        n_ = sum(upath.pulisci(d_) for d_ in {DIR_PRONTE, DIR_MINI, core.DIR_GREZZE, core.DIR_ORIG, core.DIR_REST, core.DIR_MASTER, LY.path(core.OUT, 'cut_film'), LY.path(core.OUT, 'uncut_film'), LY.path(core.OUT, 'edited')})
         if n_: log_line(f'tolti {n_} file provvisori di una scrittura interrotta')
     except Exception: log_line('file provvisori: ' + traceback.format_exc()[-200:])
     log_line(f'SCN {VERSION}: server su in {time.time() - T_START:.1f} s (moduli {T_IMPORT:.1f} s · controllo copie aperte {T_PROBE:.1f} s, porte occupate: {len(_probe)})')
@@ -3593,6 +3745,8 @@ if __name__ == '__main__':
     threading.Thread(target=drops_runner, daemon=True).start()
     threading.Thread(target=deep_monitor, daemon=True).start()
     threading.Thread(target=sane_startup, daemon=True).start()
+    try: ed_avvia()                                      # (5.34) quello che si e' salvato in Photoshop con SCN chiuso entra adesso
+    except Exception: log_line('programma delle foto: ' + traceback.format_exc()[-300:])
     try: rit_avvia()                                     # (5.33) i preset di ritocco (quello delle nuove scansioni riparte sempre spento)
     except Exception: log_line('preset di ritocco: ' + traceback.format_exc()[-300:])
     HUB.ready = True

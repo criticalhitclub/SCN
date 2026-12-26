@@ -40,16 +40,22 @@ A. CODE INSIDE THE SCN SOURCE
     Notes:       Same header and same MIT text as A1. The eSCL/Mopria specification it refers to is only
                  read, not included.
 
-[A3] filmscan (ideas and thresholds for roll colour and infrared dust cleaning)
+[A3] filmscan (infrared dust cleaning engine; ideas and thresholds for roll colour)
     Copyright:   Copyright (c) 2026 TheTartalex
     Author:      TheTartalex
     URL:         https://github.com/TheTartalex/gretag_masterflex
     Licence:     MIT
-    Use in SCN:  inspiration only: the code in SCN is written for SCN; credit kept as the author asks
+    Use in SCN:  ice.py is that engine, contributed by its author and adapted to SCN; for roll colour, inspiration only
     Text:        licenze/MIT.txt and the full MIT text in CREDITS.txt
-    Notes:       Also credited in CREDITS.txt: roll classes idea from Kodak Digital EyeTech; infrared
-                 cleaning from Digital ICE as described by openICE and nkscan (ideas only, no code
-                 taken).
+    Notes:       Also credited in CREDITS.txt: roll classes idea from Kodak Digital EyeTech.
+
+[A3b] nkscan (steps and constants of the infrared cleaning)
+    Author:      activexray
+    URL:         https://github.com/activexray/nkscan
+    Licence:     MIT OR Apache-2.0 (used here under MIT)
+    Use in SCN:  ice.py follows its src/dust.rs, rewritten in Python; the steps were first reconstructed by openICE
+                 (https://github.com/marcinz606/openICE), from which no code is taken
+    Text:        licenze/MIT.txt
 
 [A4] SCN logo, icons, translations (lingue/*.json), themes
     Copyright:   Copyright (C) 2026 Critical Hit Club

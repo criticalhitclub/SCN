@@ -369,9 +369,9 @@ def options(dev, source=None, timeout=60):
         m = _OPT.match(line)
         if not m or not m.group(1).startswith('-'): continue
         name = m.group(1).lstrip('-'); spec = m.group(2) or ''; dflt = (m.group(3) or '').strip()
-        unit = ''; um = re.search(r'(mm|dpi|%|us|bit)\b', spec)
+        unit = ''; um = re.search(r'(mm|dpi|%|us|bit|pel)\b', spec)
         if um: unit = um.group(1)
-        spec_n = re.sub(r'(mm|dpi|%|us|bit)\b', '', spec).strip()
+        spec_n = re.sub(r'(mm|dpi|%|us|bit|pel)\b', '', spec).strip()
         rng = re.match(r'^(-?[\d.]+)\.\.(-?[\d.]+)', spec_n)
         o = {'unit': unit, 'default': dflt, 'values': None, 'range': None}
         if rng: o['range'] = (float(rng.group(1)), float(rng.group(2)))
@@ -412,8 +412,8 @@ class SaneScanner:
         bx = (self.opts.get('x') or {}).get('range') or (0, 215.9)
         by = (self.opts.get('y') or {}).get('range') or (0, 297.0)
         unit = (self.opts.get('x') or {}).get('unit') or 'mm'
-        k = 25.4 if unit == 'mm' else 1.0
-        self.bed = (bx[1] / k, by[1] / k); self.unit_mm = unit == 'mm'
+        self.k = 25.4 if unit == 'mm' else float(max(self.resolutions())) if unit == 'pel' else 1.0      # (5.34) Coolscan: in punti della risoluzione massima
+        self.bed = (bx[1] / self.k, by[1] / self.k); self.unit_mm = unit == 'mm'
 
     def resolutions(self):
         r = self.opts.get('resolution') or {}
@@ -477,17 +477,16 @@ class SaneScanner:
         x_in = max(0.0, min(x_in, bw - 0.05)); y_in = max(0.0, min(y_in, bh - 0.05))
         w_in = min(w_in, bw - x_in); h_in = min(h_in, bh - y_in)
         real = self._snap(dpi)
-        k = 25.4 if self.unit_mm else 1.0
+        k = self.k
         modes = (self.opts.get('mode') or {}).get('values') or []
         want = 'Color' if color else 'Gray'
         mode = next((m for m in modes if m.lower().startswith(want.lower())), None)
-        depths = (self.opts.get('depth') or {}).get('values') or []
-        deep = self.film and '16' in depths
+        deep = self._bit() if self.film else None
         tif = path if path.lower().endswith(('.tif', '.tiff')) else path + '.sane.tif'
         ft = [v for v in ((self.opts.get('film-type') or {}).get('values') or []) if v.lower().startswith('positive')]
         args = ['-d', self.id] + (['--source', self.source] if self.source else []) + (['--mode', mode] if mode else []) \
                + (['--film-type', ft[0]] if (self.film and ft) else []) \
-               + (['--depth', '16'] if deep else []) + ['--resolution', str(real), '--format=tiff',
+               + (['--depth', deep] if deep else []) + (['--autofocus=yes'] if self.film and self._c('autofocus') else []) + ['--resolution', str(real), '--format=tiff',
                '-l', f'{x_in * k:.2f}', '-t', f'{y_in * k:.2f}', '-x', f'{w_in * k:.2f}', '-y', f'{h_in * k:.2f}', '-o', tif]
         self.log(('SANE (driver aggiuntivo, sperimentale)' if self.extra else 'SANE') + ': scanimage ' + ' '.join(args[2:]))
         if os.path.exists(tif): os.remove(tif)
@@ -506,6 +505,88 @@ class SaneScanner:
             os.remove(tif)
         return {'dpi': real, 'bed': [bw, bh], 'name': self.name, 'id': self.id, 'backend': 'sane',
                 'area': [x_in, y_in, w_in, h_in], 'resolutions': self.resolutions(), 'res_max': max(self.resolutions()), 'source': self.source or ''}
+
+
+    # --- (5.34) SCANNER PER PELLICOLA COL CARICATORE (Nikon Coolscan: LS-30, 2000, 40, 4000, 50, 5000, 8000). Il driver dice da solo che cosa
+    # c'e' montato: "frame" con piu' di un numero = strisce o rullino (SA-21, SA-30); "load" acceso = diapositive (SF-200, SF-210 o il
+    # telaietto singolo). Si rilegge ogni volta: gli adattatori si cambiano a macchina accesa.
+    def _c(self, nome):
+        """l'opzione c'e' ed e' accesa in questo momento"""
+        o = self.opts.get(nome); return o is not None and o.get('default') != 'inactive'
+
+    def _bit(self):
+        """i bit per canale piu' alti (10, 12, 14 o 16: il file e' sempre a 16), None se il driver ne ha solo 8"""
+        v = [int(float(x)) for x in (self.opts.get('depth') or {}).get('values') or [] if re.fullmatch(r'[\d.]+', x)]
+        return str(max(v)) if v and max(v) > 8 else None
+
+    def caricatore(self):
+        """-> {'tipo': 'striscia'|'diapo'|None, 'n', 'passo' (pollici da un fotogramma al successivo), 'alto', 'largo', 'ir', 'campioni', 'espelle'}"""
+        n = int(((self.opts.get('frame') or {}).get('range') or (1, 1))[1]) if self._c('frame') else 1; mx = max(self.resolutions())
+        t = None if not self.id.startswith('coolscan') else 'striscia' if n > 1 else 'diapo' if self._c('load') else None       # solo i Nikon: altri driver usano gli stessi nomi per altro
+        return dict(tipo=t, n=n, passo=(int(mx * 1.5) + 1) / mx, alto=self.bed[1], largo=self.bed[0], ir=self._c('infrared') and self.id.startswith('coolscan3'),
+                    campioni=int((self.opts['samples-per-scan'].get('range') or (1, 1))[1]) if self._c('samples-per-scan') else 1, espelle=self._c('eject'))
+
+    def fotogramma(self, dpi, path, n=1, sub=0.0, area=None, ir=False, campioni=1, fuoco=True, carica=False):
+        """un fotogramma: n = quale, sub = di quanto spostarsi lungo la pellicola (pollici), area = (x, y, w, h) in pollici dentro il
+        fotogramma. carica: diapositiva; se nello scanner non c'e' niente si carica la prossima (cosi' riprovare non ne salta nessuna)"""
+        from scanners import ScannerNeedsUser
+        bw, bh = self.bed; x, y, w, h = area or (0.0, 0.0, bw, bh); real = self._snap(dpi); k = self.k
+        x, y = max(0.0, min(x, bw - .05)), max(0.0, min(y, bh - .05)); w, h = min(w, bw - x), min(h, bh - y); bit = self._bit(); ir = bool(ir and bit and self._c('infrared'))
+        base = ['-d', self.id] + (['--depth', bit] if bit else []) + ['--resolution', str(real)] + ([f'--infrared={"yes" if ir else "no"}'] if self._c('infrared') else []) \
+            + ([f'--samples-per-scan={int(campioni)}'] if campioni > 1 and self._c('samples-per-scan') else []) + (['--autofocus=yes'] if fuoco and self._c('autofocus') else []) \
+            + (['--frame', str(int(n))] if self._c('frame') else []) + (['--subframe', f'{max(0.0, sub) * 25.4:.3f}'] if sub > 0 and self._c('subframe') else [])
+        q = lambda v: f'{v * k:.0f}' if k > 25.4 else f'{v * k:.2f}'
+        zona = ['-l', q(x), '-t', q(y), '-x', q(w), '-y', q(h), '--format=tiff', '-o', path]; tutto = ''
+        for car in ((False, True) if carica else (False,)):
+            args = base + (['--autoload=yes'] if car else []) + zona; self.log('SANE: scanimage ' + ' '.join(args[2:]))
+            if os.path.exists(path): os.remove(path)
+            rc, out, err = _run(args, timeout=1800, extra=self.extra, ferma=True); tutto = (err or out or f'scanimage exit {rc}').strip()
+            if rc == 0 and os.path.exists(path) and os.path.getsize(path): break
+            if 'out of documents' not in tutto.lower(): break
+        else:
+            raise ScannerNeedsUser('no_paper', VUOTO_DIAPO if carica else VUOTO_FILM)
+        if rc != 0 or not os.path.exists(path) or not os.path.getsize(path):
+            m = tutto.splitlines()[-1] if tutto else f'scanimage exit {rc}'
+            if 'busy' in m.lower(): raise BusyError(m)
+            if 'out of documents' in m.lower(): raise ScannerNeedsUser('no_paper', VUOTO_DIAPO if carica else VUOTO_FILM)
+            if 'jam' in m.lower(): raise ScannerNeedsUser('jam', INCEPPATO)
+            raise RuntimeError('SANE: ' + m)
+        irf = _separa_ir(path, int(w * real + .5), int(h * real + .5)) if ir else None
+        return {'dpi': real, 'name': self.name, 'id': self.id, 'backend': 'sane', 'area': [x, y, w, h], 'ir': irf, 'bit': int(bit or 8), 'resolutions': self.resolutions(), 'res_max': max(self.resolutions())}
+
+    def espelli(self):
+        if 'eject' not in self.opts: return False
+        rc, out, err = _run(['-d', self.id, '--eject', '-n'], timeout=180, extra=self.extra)
+        if rc != 0: self.log('SANE: espulsione: ' + (err or out).strip()[-200:])
+        return rc == 0
+
+
+VUOTO_DIAPO = 'There are no slides in the scanner: load them in the feeder and press PREVIEW again.'
+VUOTO_FILM = 'There is no film in the scanner: insert it in the adapter and press PREVIEW again.'
+INCEPPATO = 'The feeder is jammed: take out the slide or the film that is stuck, then try again. What was already scanned is safe.'
+
+
+def _separa_ir(path, w0, h0):
+    """scanimage non conosce l'immagine a quattro canali del Coolscan (rosso, verde, blu, infrarosso): scrive l'intestazione a tre canali (o nessuna)
+    e sotto tutti i dati. Qui diventano due file: la foto (path) e l'infrarosso -> percorso dell'infrarosso, None se i dati sono di tre canali"""
+    import numpy as np, film
+    with open(path, 'rb') as f: testa = f.read(4096)
+    tot = os.path.getsize(path); w = h = off = None; ordine = '<'
+    if testa[:4] in (b'II*\0', b'MM\0*'):
+        import struct
+        ordine = '<' if testa[:2] == b'II' else '>'; p = struct.unpack(ordine + 'I', testa[4:8])[0]; tag = {}
+        for i in range(struct.unpack(ordine + 'H', testa[p:p + 2])[0]):
+            t, ty, c, v = struct.unpack(ordine + 'HHI4s', testa[p + 2 + i * 12:p + 14 + i * 12]); tag[t] = struct.unpack(ordine + ('H' if ty == 3 else 'I'), v[:2 if ty == 3 else 4])[0]
+        w, h, off = tag.get(256), tag.get(257), tag.get(273)
+        if not w or not h or off is None or tot - off < w * h * 8: return None
+    else:
+        off = 0
+        for q in sorted(range(max(1, w0 - 4), w0 + 5), key=lambda q: abs(q - w0)):
+            if tot % (q * 8) == 0 and abs(tot // (q * 8) - h0) <= 4: w, h = q, tot // (q * 8); break
+        if w is None: return None
+    a = np.array(np.memmap(path, ordine + 'u2', 'r', off, (h, w, 4))).astype(np.uint16); irf = os.path.splitext(path)[0] + '_ir.tif'
+    film.write_tiff(path + '.tmp', a[..., :3]); film.write_tiff(irf, a[..., 3]); os.replace(path + '.tmp', path)
+    return irf
 
 
 class BusyError(RuntimeError):

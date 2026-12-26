@@ -31,7 +31,8 @@ def main():
     dev = sys.argv[9] if len(sys.argv) > 9 and sys.argv[9] else None
     sc = scanners.open_scanner(backend, dev, log=lambda m: print(m, flush=True))
     scanners.FERMA.controlla()
-    try: info = sc.scan(dpi, x, y, w, h, out, color=color)
+    fg = json.loads(os.environ.get('SCN_FOTOGRAMMA') or 'null')     # (5.34) un fotogramma dal caricatore di uno scanner per pellicola
+    try: info = sc.fotogramma(dpi, out, **fg) if fg else sc.scan(dpi, x, y, w, h, out, color=color)
     except Exception:
         if scanners.FERMA.adesso() and hasattr(sc, 'close'): sc.close()        # (5.33) fermata: si lascia libero lo scanner
         raise

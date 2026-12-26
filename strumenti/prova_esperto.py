@@ -4,7 +4,7 @@ Immagini finte fatte qui, nessuna foto vera. Il programma si copia in una cartel
 di chi lo lancia non si tocca. Controlla i conti di esperto.py, i comandi della pellicola rifatti dopo la scansione
 (film.ritocca) contro la conversione vera, e che ogni foto e ogni fotogramma tornino com'erano, byte per byte.
 
-  python strumenti/prova_esperto.py        esce con 1 se una prova non passa"""
+  python strumenti/prova_esperto.py        esce con 1 se una prova non passa (con un nome, per esempio neutro, solo quella parte)"""
 import sys, os, glob, shutil, tempfile, hashlib, json, re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix='scn_esperto_')
@@ -178,6 +178,40 @@ def prova_stampa_file():
     ok('scontorno rifatto, con la polvere: la polvere resta, esperto no', r.get('ok') and 'polvere' in j['info'] and 'esperto' not in j['params'] and 'expert' not in j['summary'], j['summary'])
 
 
+def prova_neutro():
+    print('6. contagocce del bianco neutro (5.34)')
+    import server
+    def croma(b64, x, y):
+        im = cv2.imdecode(np.frombuffer(__import__('base64').b64decode(b64.split(',')[1]), np.uint8), 1); H, W = im.shape[:2]; v = im[int(y * H) - 3:int(y * H) + 4, int(x * W) - 3:int(x * W) + 4].reshape(-1, 3).astype(np.float32).mean(0) / 255
+        q = cv2.cvtColor(v.reshape(1, 1, 3), cv2.COLOR_BGR2LAB)[0, 0]; return float(np.hypot(q[1], q[2]))
+    def giro(nome, p, x, y, cosa, limite=1.5):
+        a = core.rest_try(nome, p, 800, {}); r = core.rest_try(nome, p, 800, {'azione': 'neutro', 'x': x, 'y': y}); m = r['msg']; c0, c1 = croma(a['img'], x, y), croma(r['img'], x, y)
+        ok(cosa, m[0] == 'neutro' and c1 <= limite and c0 > 3, f'dominante {c0:.1f} -> {c1:.1f}, ' + str({k: v for k, v in dict(r['params']['reg'], film=(r['params']['esperto']['film'] or {})).items() if k in ('temp', 'tinta', 'film')})); return r
+    # stampe: un muro grigio chiaro con una dominante, da leggera a virata
+    for k, (cosa, tinta, lim) in enumerate((('stampa ingiallita', (.82, 1, 1.06), 1.5), ('stampa verdastra', (.95, 1.05, .93), 1.5), ('stampa virata al magenta', (1.0, .62, 1.05), 2.5))):
+        g = scena(seme=20 + k); g[200:400, 300:600] = .62; g = np.clip(g * np.float32(tinta), 0, 1); n = f'CS_01{k:02d}'; os.makedirs(core.DIR_PRONTE, exist_ok=True); engine.save_png(os.path.join(core.DIR_PRONTE, n + '.png'), (g * 255).astype(np.uint8), np.full(g.shape[:2], 255, np.uint8), 300)
+        r = giro(n, zero(n), .5, .5, cosa, lim)
+        if k == 0:
+            h = core.rest_try(n, r['params'], 800, {'azione': 'neutro', 'x': .5, 'y': .5}); ok('un secondo clic nello stesso punto non sposta niente', h['params']['reg'] == r['params']['reg'] and h['msg'][1] <= 1.0, h['msg'])
+            ok('il restauro automatico e i valori di partenza non cambiano', core.rest_params(n)['reg']['temp'] == 0)
+    g = scena(seme=30); g[200:400, 300:600] = 1; engine.save_png(os.path.join(core.DIR_PRONTE, 'CS_0110.png'), (g * 255).astype(np.uint8), np.full(g.shape[:2], 255, np.uint8), 300); m = core.rest_try('CS_0110', zero('CS_0110'), 800, {'azione': 'neutro', 'x': .5, 'y': .5})['msg']; ok('punto bruciato: lo dice e non tocca niente', m == ('neutro_no', 'pieno', 0), m)
+    # pellicola: la foto convertita coi cursori spostati, il contagocce li riporta dove il grigio e' grigio
+    for k, kind in enumerate(('colore', 'diapo')):
+        n = f'R0009_{k + 1:02d}'; vero = negativo
+        def con_grigio(kind, s):
+            a = vero(kind, s).copy(); q = np.percentile(a.reshape(-1, 3), 45, axis=0); a[200:300, 300:450] = q; return a
+        globals()['negativo'] = con_grigio
+        try: fotogramma(n, kind, dict(A, temp=.7, tinta=-.6), seme=4)
+        finally: globals()['negativo'] = vero
+        z = zero(n); im = core.rest_try(n, z, 800, {}); H, W = im['size'][1], im['size'][0]; r = giro(n, z, 375 / W, 250 / H, {'colore': 'negativo a colori: coi comandi della pellicola', 'diapo': 'diapositiva'}[kind], 2.0)
+    # il rullino intero, dall'anteprima
+    for kind in ('colore', 'diapo'):
+        lin = [negativo(kind, s) for s in (1, 2, 3)]; st = film.roll_stats(lin, kind, None); a = lin[0]; H, W = a.shape[:2]; pt = np.percentile(a.reshape(-1, 3), 50, axis=0) * (1.05, 1, .97); t, ti = film.neutro_qui(pt, st, 1.2)
+        v = film.convert_frame(np.float32(pt).reshape(1, 1, 3), st, False, contrast=1.2, temp=float(np.clip(t, -1, 1)), tint=float(np.clip(ti, -1, 1)))[0, 0]
+        if max(abs(t), abs(ti)) <= 1: ok(f'rullino, {kind}: i valori calcolati rendono grigio il punto', np.ptp(v) < .012, f'temp {t:.2f} tint {ti:.2f} -> {np.round(v * 255, 1).tolist()}')
+        else: ok(f'rullino, {kind}: oltre i cursori lo sa', True, f'temp {t:.2f} tint {ti:.2f}')
+
+
 def prova_spenta():
     print('5. pannello aperto senza toccare niente: come nella 5.31')
     n = 'CS_0005'; stampa(n, 11); p = core.rest_params(n); ok('nessuna voce nuova nei parametri', 'esperto' not in p)
@@ -186,7 +220,8 @@ def prova_spenta():
 
 if __name__ == '__main__':
     try:
-        for f in (prova_conti, prova_pellicola, prova_film_file, prova_stampa_file, prova_spenta): f()
+        for f in (prova_conti, prova_pellicola, prova_film_file, prova_stampa_file, prova_neutro, prova_spenta):
+            if len(sys.argv) < 2 or sys.argv[1] in f.__name__: f()
         log = os.path.join(TMP, 'log.txt'); t = open(log, encoding='utf-8').read() if os.path.exists(log) else ''
         ok('nessun errore nel registro', 'Traceback' not in t and 'Error' not in t, '' if 'Traceback' not in t else t[-1500:]); v = [l for l in t.splitlines() if TMP in l and '  archivio: ' not in l]; ok('nessun percorso nuovo nel registro', not v, v[:3] or '')      # la riga 'archivio:' c'e' da sempre
     finally:

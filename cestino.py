@@ -12,8 +12,8 @@ import layout as LY, upath
 
 NOMI = re.compile(r'(CS_\d{4,}|R\d{4}_\d{2,3})')
 _L = threading.RLock()
-CARTELLE = ('cut', 'cut_film', 'master16', 'uncut', 'uncut_film', 'unrestored', 'restored_old', 'before_recut', 'cut_tests', 'shapes', 'thumbs', 'thumbs_restored')
-PESO = CARTELLE[:9]                                             # miniature e forme non si contano
+CARTELLE = ('cut', 'cut_film', 'master16', 'uncut', 'uncut_film', 'unrestored', 'restored_old', 'before_recut', 'cut_tests', 'shapes', 'thumbs', 'thumbs_restored', 'edited', 'before_edit')
+PESO = CARTELLE[:9] + CARTELLE[12:]                                             # miniature e forme non si contano
 
 
 def _core():

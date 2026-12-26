@@ -221,7 +221,7 @@ def jpeg_set_dpi(buf, dpi):
 
 
 def read_icc(path):
-    """(5.31) il profilo ICC che c'e' gia' nel file (JPEG: segmenti APP2 ICC_PROFILE; TIFF: tag 34675) -> bytes o None.
+    """(5.31) il profilo ICC che c'e' gia' nel file (JPEG: segmenti APP2 ICC_PROFILE; TIFF: tag 34675; (5.34) PNG: iCCP) -> bytes o None.
     Letto dai byte, senza Pillow (non apre tutti i TIFF a 48 bit)."""
     try:
         with open(path, 'rb') as fh: data = fh.read()
@@ -238,6 +238,12 @@ def read_icc(path):
                 if mk == 0xE2 and seg[:12] == b'ICC_PROFILE\0': parts[seg[12]] = seg[14:]
                 i += 2 + ln
             return b''.join(parts[k] for k in sorted(parts)) or None
+        if data[:4] == b'\x89PNG':
+            import zlib; i = 8
+            while i + 8 <= len(data) and data[i + 4:i + 8] not in (b'IDAT', b'IEND'):
+                n = struct.unpack('>I', data[i:i + 4])[0]
+                if data[i + 4:i + 8] == b'iCCP': s = data[i + 8:i + 8 + n]; return zlib.decompress(s[s.index(b'\0') + 2:])
+                i += 12 + n
         if data[:2] in (b'II', b'MM'):
             e = '<' if data[:2] == b'II' else '>'
             ifd = struct.unpack(e + 'I', data[4:8])[0]

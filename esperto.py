@@ -167,18 +167,18 @@ def _fondo(img, alpha):
 
 def fase1(img, alpha, e, dpi, ctx=None):
     """rumore, retino, carta e inchiostro, occhi. -> BGR uint16"""
-    c = ctx or {}; sc = float(c.get('sc', 1.0)); r = a16(img[..., :3])
+    c = ctx or {}; T = c.get('tappa') or (lambda *a: None); sc = float(c.get('sc', 1.0)); r = a16(img[..., :3])
     if e['rumore'] or e['rumore_col']:
         f = cv2.cvtColor(r.astype(np.float32) / 65535, cv2.COLOR_BGR2YCrCb)
         if e['rumore']: f[..., 0] = _rumore(np.ascontiguousarray(f[..., 0]), e['rumore'] / 100.0, sc, 3)
         if e['rumore_col']:
             for k in (1, 2): f[..., k] = _rumore(np.ascontiguousarray(f[..., k]), e['rumore_col'] / 60.0, sc, 5)
-        r = np.clip(cv2.cvtColor(f, cv2.COLOR_YCrCb2BGR) * 65535 + 0.5, 0, 65535).astype(np.uint16)
+        r = np.clip(cv2.cvtColor(f, cv2.COLOR_YCrCb2BGR) * 65535 + 0.5, 0, 65535).astype(np.uint16); T('rumore', r)      # (5.34) T: il PSD a livelli
     if e['retino'] and c.get('passo'):
         p = c['passo'] * sc; s = p * 0.55 * e['retino'] / 100.0
         if s > 0.35:
             b = cv2.GaussianBlur(r, (0, 0), s).astype(np.float32); b += (b - cv2.GaussianBlur(b, (0, 0), max(0.6, p))) * 0.7      # senza puntini, e i contorni tornano netti
-            r = np.clip(b, 0, 65535).astype(np.uint16)
+            r = np.clip(b, 0, 65535).astype(np.uint16); T('retino', r)
     if e['carta'] or e['inchiostro']:
         H, W = r.shape[:2]; f = r.astype(np.float32) / 65535; q = e['carta'] / 100.0
         if q:
@@ -191,29 +191,29 @@ def fase1(img, alpha, e, dpi, ctx=None):
         if e['inchiostro']:
             k = e['inchiostro'] / 100.0; y = f @ np.float32([.114, .587, .299]); t = np.clip((0.80 - y) / 0.45, 0, 1)
             f *= (1 - k * 0.75 * t * t * (3 - 2 * t))[..., None]
-        r = np.clip(f * 65535 + 0.5, 0, 65535).astype(np.uint16)
-    if e['occhi']: r = _via_rosso(r, e['occhi'], c.get('ox', 0), c.get('oy', 0), sc)
+        r = np.clip(f * 65535 + 0.5, 0, 65535).astype(np.uint16); T('carta', r)
+    if e['occhi']: r = _via_rosso(r, e['occhi'], c.get('ox', 0), c.get('oy', 0), sc); T('occhi', r)
     return r
 
 
 def fase2(r, e, ctx=None):
     """livelli, curve, rullino o LUT, nitidezza (BGR uint16)"""
-    sc = float((ctx or {}).get('sc', 1.0))
+    sc = float((ctx or {}).get('sc', 1.0)); tappa = (ctx or {}).get('tappa') or (lambda *a: None)
     if any(e['livelli'][c] != LIV0 or e['curve'][c] != CUR0 for c in CANALI):
         T = [tabella(e, c) for c in ('b', 'g', 'r')]; o = np.empty_like(r)
         def st(y):
             for k in range(3): o[y:y + 512, :, k] = T[k][r[y:y + 512, :, k]]
-        _strisce(st, r.shape[0]); r = o
+        _strisce(st, r.shape[0]); r = o; tappa('livelli', r)
     if (e.get('lut') or {}).get('quanto'):                     # (5.33) dopo luce, livelli e curve: come in una stampa, prima si espone e poi c'e' la carta
         import lut
-        r = lut.applica(r, e['lut']['nome'], e['lut']['quanto'], (ctx or {}).get('sp') or lut.spazio())
+        r = lut.applica(r, e['lut']['nome'], e['lut']['quanto'], (ctx or {}).get('sp') or lut.spazio()); tappa('lut', r)
     s = e['raggio'] * sc
     if e['nitidezza'] and s >= 0.25:
         g = cv2.cvtColor(r, cv2.COLOR_BGR2GRAY).astype(np.float32); d = g - cv2.GaussianBlur(g, (0, 0), s); t = e['soglia'] * 257.0
         if t: d = np.sign(d) * np.maximum(0, np.abs(d) - t)
         d *= e['nitidezza'] / 100.0; o = np.empty_like(r)
         def st(y): o[y:y + 512] = np.clip(r[y:y + 512].astype(np.float32) + d[y:y + 512, :, None], 0, 65535)
-        _strisce(st, r.shape[0]); r = o
+        _strisce(st, r.shape[0]); r = o; tappa('nitidezza', r)
     return r
 
 
@@ -249,6 +249,21 @@ def contagocce(img, x, y, e, cosa):
     if cosa == 'grigio':
         t = [float(np.clip((v[k] - e['livelli'][c][0]) / max(4.0, e['livelli'][c][2] - e['livelli'][c][0]), .02, .98)) for k, c in enumerate('bgr')]; m = float(np.mean(t))
         for k, c in enumerate('bgr'): e['livelli'][c][1] = round(float(np.clip(math.log(t[k]) / math.log(m), 0.2, 5.0)), 2)
+
+
+def neutro_qui(rende, v, lim, fine=0.15):
+    """(5.34) i due valori (temperatura, tinta) entro +-lim che rendono grigio un punto. rende(v) -> (a, b) di Lab con quei valori"""
+    v = np.array(v, np.float64); c = np.array(rende(v), np.float64); buono = (float(np.hypot(*c)), v.copy())
+    for _ in range(10):
+        if buono[0] < fine: break
+        J = np.empty((2, 2))
+        for k in (0, 1):
+            d = np.zeros(2); d[k] = lim * 0.08 * (-1 if v[k] > 0 else 1); J[:, k] = (np.array(rende(v + d)) - c) / d[k]
+        passo = np.linalg.lstsq(J, -c, rcond=None)[0]; n = np.clip(v + passo, -lim, lim)
+        if np.allclose(n, v, atol=lim * 1e-4): break
+        v = n; c = np.array(rende(v), np.float64)
+        if np.hypot(*c) < buono[0]: buono = (float(np.hypot(*c)), v.copy())
+    return buono[1], buono[0]
 
 
 # ---------------------------------------------------------------- occhi rossi

@@ -260,6 +260,64 @@ def _engine_call(path, body=b'{}', timeout=1.5):
 
 
 _CLOSE = {'asking': False, 'go': False, 't': 0.0, 'proc': None}
+_DUE = {'win': None}
+
+
+class _Ponte:
+    """(5.34) quello che la pagina puo' chiedere alla finestra (window.pywebview.api): il secondo monitor"""
+    def __init__(self, prima=True): self._prima = prima
+
+    def secondo(self, sola=False):
+        """apre la finestra di sole immagini sull'altro monitor, o la chiude se c'e'. sola=True (all'avvio): solo se l'altro monitor c'e'"""
+        import webview
+        if _DUE['win'] is not None:
+            if not sola: _due_chiudi()
+            return {'aperta': sola}
+        p = _porta()
+        if not p: return {'aperta': False}
+        try: schermi = list(webview.screens)
+        except Exception as e: _log(f'monitor: {e}'); schermi = []
+        altro = _altro_monitor(schermi)
+        if altro is None and sola: return {'aperta': False}
+        k = dict(url=f'http://127.0.0.1:{p}/secondo', js_api=_Ponte(False), background_color=BG, text_select=False, zoomable=False, min_size=(700, 480))
+        if altro is not None: k.update(screen=altro, width=max(700, int(altro.width * .8)), height=max(480, int(altro.height * .8)), maximized=True)
+        else: k.update(width=1200, height=760)
+        w = webview.create_window('SCN · 2nd screen', **k); _DUE['win'] = w; w.events.closed += _due_chiusa
+        if os.name == 'nt': threading.Thread(target=_paint_titlebar, args=('SCN · 2nd screen',), daemon=True).start()
+        _log(f'secondo monitor: aperto su {altro or "questo schermo"}'); return {'aperta': True, 'unico': altro is None}
+
+    def pieno(self):
+        if _DUE['win'] is not None: _DUE['win'].toggle_fullscreen()
+
+
+def _altro_monitor(schermi):
+    """il monitor dove SCN non e': quello col centro della finestra e' il suo"""
+    if len(schermi) < 2: return None
+    w = _DUE.get('prima'); mio = schermi[0]
+    try:
+        cx, cy = w.x + w.width / 2, w.y + w.height / 2
+        mio = next((s for s in schermi if s.x <= cx < s.x + s.width and s.y <= cy < s.y + s.height), mio)
+    except Exception: pass
+    return max((s for s in schermi if s is not mio), key=lambda s: s.width * s.height)
+
+
+def _due_chiudi():
+    w, _DUE['win'] = _DUE['win'], None
+    if w is None: return
+    try: w.destroy()
+    except Exception as e: _log(f'secondo monitor, chiusura: {e}')
+
+
+def _due_chiusa():
+    """chiusa con la sua X mentre SCN resta aperto: la prossima volta non si riapre da sola"""
+    if _DUE['win'] is None: return
+    _DUE['win'] = None
+    if not _DUE.get('fine'): threading.Thread(target=_engine_call, args=('/api/secondo', b'{"aperta":false}'), daemon=True).start()
+
+
+def _prima_chiusa():
+    """la finestra di SCN si e' chiusa: quella del secondo monitor va via con lei"""
+    _DUE['fine'] = True; threading.Thread(target=_due_chiudi, daemon=True).start()
 
 
 def _on_closing(win):
@@ -562,12 +620,15 @@ def main():
     W, H, big = _fit_size(1560, 980)
     try:
         win = webview.create_window(title, html=html, width=W, height=H, min_size=(min(1100, W), min(700, H)), background_color=BG,
-                                    text_select=False, zoomable=False, maximized=big)
+                                    text_select=False, zoomable=False, maximized=big, js_api=_Ponte())
     except TypeError:          # pywebview vecchio: senza 'maximized'
         win = webview.create_window(title, html=html, width=W, height=H, min_size=(min(1100, W), min(700, H)), background_color=BG,
                                     text_select=False, zoomable=False)
     if os.name == 'nt': threading.Thread(target=_paint_titlebar, args=(title,), daemon=True).start()
     threading.Thread(target=_watch_engine, args=(proc, win), daemon=True).start()
+    _DUE['prima'] = win
+    try: win.events.closed += _prima_chiusa
+    except Exception as e: _log(f'secondo monitor: {e}')
     try: win.events.closing += (lambda: _on_closing(win))     # (4.52) chiede prima di perdere le modifiche del laboratorio
     except Exception as e: _log(f'chiusura con domanda non disponibile ({e})')
     _log(f'finestra pronta in {time.time() - t0:.1f} s')

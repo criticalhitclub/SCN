@@ -9,7 +9,13 @@ negatives, slides, and written documents (into a PDF).
 
 FIRST START
 
-  Windows 10 / 11 (64 bit)
+  Windows 10 / 11 (64 bit), with the installer
+    Double-click SCN_<version>_win64_setup.exe and follow it. No administrator rights needed. The program goes to
+    %LOCALAPPDATA%\Programs\SCN and your photos to the SCN folder in your home folder (or where you choose). The "light" one is
+    ten times smaller and downloads the rest while installing. If you already use SCN from the zip, choose that folder:
+    photos and settings stay. To remove it: Windows Settings > Apps. Your photos are never deleted.
+
+  Windows 10 / 11 (64 bit), with the zip
     1. Unzip the WHOLE archive into a folder you can write to (for example Desktop\SCN). Do not run it from
        inside the zip.
     2. Double-click SCN (the red icon, SCN.exe), next to the folder "programma". If Windows shows

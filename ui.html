@@ -352,7 +352,7 @@ svg.ov{position:absolute;inset:0;width:100%;height:100%}
 .card .label .rb button.ai{color:var(--ink)}
 .mbox.dbox{width:min(760px,94vw);height:auto;max-height:90vh}
 /* (5.32) la finestra SCANNER e' piu' alta di molti schermi: scorre il centro, titolo e tasti restano fermi */
-#setm .dbox,#foldm2 .dbox{grid-template-rows:auto minmax(0,1fr)}#foldm2 .dbox>div:nth-child(2){overflow-y:auto;overscroll-behavior:contain}
+#setm .dbox,#foldm2 .dbox,#catm .dbox{grid-template-rows:auto minmax(0,1fr)}#foldm2 .dbox>div:nth-child(2),#catm .dbox>div:nth-child(2){overflow-y:auto;overscroll-behavior:contain}
 #bFold{padding-right:4px!important}#bFoldM{padding:0 9px 0 5px!important;border-left:0!important;min-width:24px;justify-content:center}#bFoldM svg{width:8px;height:5px;fill:currentColor}
 .fdc{display:grid;grid-template-columns:1fr 1fr 1.25fr 1.5fr 34px;gap:6px;margin:0 0 6px}.fdc .cndin{min-width:0;width:100%;margin:0}.fdc button{border:2px solid var(--ink);background:none;color:inherit;cursor:pointer;font:700 12px/1 var(--mono)}.fdc button:hover{background:var(--red);color:#fff}
 .fdc.h{font:700 9px/1.2 var(--mono);letter-spacing:.08em;opacity:.7;margin-bottom:3px}
@@ -1922,6 +1922,7 @@ header .ubtn:focus-visible,header .tabs button:focus-visible{outline:0!important
 .cside .xdet{height:190px;overflow:hidden;background:var(--g1,#1b1b1a);cursor:grab;position:relative}.cside .xdet:active{cursor:grabbing}.cside .xdet img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);user-select:none;image-rendering:auto}
 #cmpSide #xpFilP{width:100%}
 #cmpView.pesca,#cmpView.pesca *{cursor:crosshair!important}
+#ov.neu,#ov.neu *{cursor:crosshair!important}#bEspelli[hidden]{display:none!important}#bDue{white-space:nowrap}@media (max-width:1500px){.leds .t{display:none}}#bDue .due{width:7px;height:7px;border:1.5px solid currentColor;display:inline-block;margin-right:7px;flex:none}#bDue.on .due{background:var(--acc);border-color:var(--acc)}.xneu{margin-bottom:8px}.xneu .li,#fNeu .li{width:13px;height:13px;margin-right:6px;vertical-align:-2px}#fNeu{margin-left:4px}#fNeu.on{background:var(--acc);color:#fff}
 #cmpSide .oseg button{min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cmpSide #xpAiB{width:100%}
 /* (5.33) ANIMATION: il palco a sinistra (vista, comandi, pellicola), al centro la stessa colonna di PHOTOS (schermo, righe, la misura e la velocita', i tasti),
@@ -2297,6 +2298,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
       <button class="ubtn" id="bRead" title="Reading: the OCR readers for the writing on the backs (ITA-OCR, olmOCR) and the AI that describes the fronts. Everything runs on this PC"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 0)"><path d="M3 1.8h7l3 3v9.4H3zM9.7 1.8v3.3H13M5.5 8.2h5M5.5 10.8h5"/></g></svg>Reading</button>
       <button class="ubtn dlb" id="dlBadge" hidden title="A reader is being installed: click to see it in READING"><span class="spin"></span><span id="dlTxt"></span><b id="dlFill"></b></button>
       <button class="ubtn" data-open="arrivo" id="bArr" title="Folder where you save scans made with other programs" style="display:none"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 0.29)"><path d="M8 1.8v7.4M4.9 6.2 8 9.3l3.1-3.1M1.8 9.6v4h12.4v-4"/></g></svg>Inbox</button>
+                                    <button class="ubtn" id="bDue" title="SECOND SCREEN: a window with only the pictures for your other monitor, better if it is the calibrated one. The whole glass or film, and the photo you choose, large, with your changes live. Click again to close it"><i class="due"></i>2nd screen</button>
                                     <button class="ubtn" id="bSet" title="Settings of the program: language, look, AI models, updates"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12M5 2.8v3.4M11 6.3v3.4M7 9.8v3.4"/></svg>Settings</button>
                                     <button class="ubtn" id="bRep" title="Something wrong, or an idea? Write it and send: it reaches the SCN team with the technical log"><svg class="ic ic16" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(0 -0.6)"><path d="M2.5 3h11v8.2H7.2L3.6 14V11.2H2.5zM8 5.2v3M8 9.6v.4"/></g></svg>Report</button>
                                     <button class="ubtn mode" id="bMode" title="Light / dark look" aria-label="Light or dark look"><svg class="mi" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
@@ -2314,7 +2316,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
   <main>
     <section class="bedwrap">
       <i class="reg a"></i><i class="reg b"></i><i class="reg c"></i><i class="reg d"></i>
-      <div class="mhead hbar" style="padding-left:18px"><b>Glass</b><span class="t tm hmeta" id="bedMm">216 × 297 mm</span><div class="htools"><button class="lbtn" id="bPick" title="Click a photo on the preview: SCN finds its edges by itself"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 15V6h3v6h3v1h3v2h2v4l-2 3h-8L5 18l2-2 2 1.5z"/><path d="M10.5 1.5v2M6.5 3l1.2 1.6M14.5 3l-1.2 1.6" stroke="var(--acc,#e6332a)"/></svg>CLICK A PHOTO</button><button class="lbtn htool" id="bLente" title="Magnifier on the preview (press L, or hold Z) · mouse wheel: zoom"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="12" height="12"/><path d="M15 15l6.5 6.5" stroke-width="3.2"/></svg><span class="hl">loupe</span><kbd>L</kbd></button></div></div>
+      <div class="mhead hbar" style="padding-left:18px"><b>Glass</b><span class="t tm hmeta" id="bedMm">216 × 297 mm</span><div class="htools"><button class="lbtn" id="bPick" title="Click a photo on the preview: SCN finds its edges by itself"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 15V6h3v6h3v1h3v2h2v4l-2 3h-8L5 18l2-2 2 1.5z"/><path d="M10.5 1.5v2M6.5 3l1.2 1.6M14.5 3l-1.2 1.6" stroke="var(--acc,#e6332a)"/></svg>CLICK A PHOTO</button><button class="lbtn htool" id="bEspelli" hidden title="Ejects the film or the slide from the scanner’s feeder">eject</button><button class="lbtn htool" id="bLente" title="Magnifier on the preview (press L, or hold Z) · mouse wheel: zoom"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="12" height="12"/><path d="M15 15l6.5 6.5" stroke-width="3.2"/></svg><span class="hl">loupe</span><kbd>L</kbd></button></div></div>
       <div class="bedframe">
         <div class="origin"></div><div class="ruler-x"></div><div class="ruler-y"></div>
           <div class="fctl" id="fctl">
@@ -2447,7 +2449,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
               <span class="fl" title="Light and contrast of each frame">tone</span><div class="chips" data-k="autoimg"><button data-v="true" title="PER FRAME: every frame gets its own light and contrast, like a printer choosing exposure and paper grade for each photo: deepest black near black, brightest light near white, colours of the roll kept. The sliders below become a fine touch on top.">per frame</button><button data-v="false" title="WHOLE ROLL: the same light and contrast for every frame, set with the sliders below (each frame still gets its own exposure)">whole roll</button></div></div>
             <div class="fr two"><span class="fl">clean</span><div class="togs one"><button class="tog" data-k="ir" id="fDust" title="DUST, the same button as for prints. Colour film and slides: cleaning with the scanner's infrared light, when it has one. Black &amp; white (silver) film, Kodachrome or no infrared: SCN finds the dust in the picture itself and cleans it, keeping the grain, the patterns and the edges."><i class="bx"></i><b>dust</b><small id="fDustSub">keeps grain</small></button></div>
               <span class="fl">also save</span><div class="togs one"><button class="tog" data-k="lineare" id="fRawT" title="ALSO save the negative of each frame as it came off the scanner: cropped, straightened, dust removed with infrared if there was any, 16-bit linear, nothing else. For converting it yourself later. Saved next to the photo as NAME_linear.tif. 48-bit only."><i class="bx"></i><b>raw negative</b></button></div></div>
-            <div class="fr fimg"><span class="fl">image <button class="fslr" id="fSlRst" title="All image sliders back to zero">reset</button></span><div class="fsl" id="fSliders">
+            <div class="fr fimg"><span class="fl">image <button class="fslr" id="fSlRst" title="All image sliders back to zero">reset</button><button class="fslr" id="fNeu" title="EYEDROPPER: then click on the preview, on something that was white or grey. SCN sets temp and tint for the whole roll so that it is neutral"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14 6l4 4M12 8l4 4-8 8H4v-4z"/><path d="M16 3l5 5-3 3-5-5z" fill="currentColor"/></svg>neutral</button></span><div class="fsl" id="fSliders">
               <label class="srow" data-k="luce" data-min="-2" data-max="2" data-step="0.1" data-def="0" title="EXPOSURE in stops · double-click: back to 0"><span>exposure</span><input type="range"><output></output></label>
               <label class="srow" data-k="contrasto" data-min="0.5" data-max="2" data-step="0.05" data-def="1" title="CONTRAST, like paper grade · double-click: back to 1"><span>contrast</span><input type="range"><output></output></label>
               <label class="srow" data-k="temp" data-min="-1" data-max="1" data-step="0.05" data-def="0" title="TEMPERATURE: right = warmer, left = cooler (colour film and slides) · double-click: back to 0"><span>temp</span><input type="range" class="trk-temp"><output></output></label>
@@ -2510,8 +2512,8 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
       <input type="color" id="anCur" tabindex="-1" aria-label="Background colour">
     </section>
     <section class="tray">
-      <div class="trayhead hbar"><span class="mhead" style="padding:0"><b>Output</b></span><span class="t tm hmeta" id="trayN"></span><div class="htools"><span class="tsz" id="traySz"><button id="traySzB" title="Size of the previews: click, then drag the slider"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6.5 6.5"/><path d="M7 10h6M10 7v6" stroke-width="2"/></svg></button><span class="tszp" id="traySzP" hidden><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><rect x="5" y="5" width="14" height="14"/></svg><input type="range" id="traySzR" min="100" max="340" step="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="2" y="2" width="20" height="20"/></svg><output id="traySzO"></output></span></span><button class="lbtn htool htxt" id="arcAll" title="Every finished photo in the archive">show all</button></div></div>
-      <div class="selbar" id="selBar" hidden><b id="selN"></b><button class="lbtn htool" id="selPre" aria-haspopup="true" title="Give the selected photos a look you saved in the edit window">preset</button><button class="lbtn htool" id="selAnim" title="Make a new animation with the selected photos, one frame each, in the order you see them">animate…</button><button class="lbtn htool" id="selDel" title="Delete the selected photos. SCN asks first (Del key)" aria-label="Delete the selected photos"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="miter" stroke-linecap="square"><path d="M4 6h16M9 6V3h6v3M6 6v15h12V6M10 11v6M14 11v6"/></svg></button><button class="lbtn htool" id="selTutte" title="Select all the photos you see here">all</button><button class="lbtn htool" id="selVia" title="Clear the selection (Esc)">✕</button></div>
+      <div class="trayhead hbar"><span class="mhead" style="padding:0"><b>Output</b></span><span class="t tm hmeta" id="trayN"></span><div class="htools"><span class="tsz" id="traySz"><button id="traySzB" title="Size of the previews: click, then drag the slider"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6.5 6.5"/><path d="M7 10h6M10 7v6" stroke-width="2"/></svg></button><span class="tszp" id="traySzP" hidden><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><rect x="5" y="5" width="14" height="14"/></svg><input type="range" id="traySzR" min="100" max="340" step="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="2" y="2" width="20" height="20"/></svg><output id="traySzO"></output></span></span><button class="lbtn htool htxt" id="bCat" title="Put your latest scans in a Lightroom Classic or LightCraft catalog, with everything SCN knows about them">catalog…</button><button class="lbtn htool htxt" id="arcAll" title="Every finished photo in the archive">show all</button></div></div>
+      <div class="selbar" id="selBar" hidden><b id="selN"></b><button class="lbtn htool" id="selPre" aria-haspopup="true" title="Give the selected photos a look you saved in the edit window">preset</button><button class="lbtn htool" id="selEd" title="Open the selected photos in your photo program" aria-label="Open the selected photos in your photo program"><svg class="bi" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M10 5H4v15h15v-6"/><path d="M14 3h7v7M21 3L11 13"/></svg></button><button class="lbtn htool" id="selCat" title="Add the selected photos to a Lightroom Classic or LightCraft catalog">catalog…</button><button class="lbtn htool" id="selAnim" title="Make a new animation with the selected photos, one frame each, in the order you see them">animate…</button><button class="lbtn htool" id="selDel" title="Delete the selected photos. SCN asks first (Del key)" aria-label="Delete the selected photos"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="miter" stroke-linecap="square"><path d="M4 6h16M9 6V3h6v3M6 6v15h12V6M10 11v6M14 11v6"/></svg></button><button class="lbtn htool" id="selTutte" title="Select all the photos you see here">all</button><button class="lbtn htool" id="selVia" title="Clear the selection (Esc)">✕</button></div>
       <div class="selbar" id="delBar" hidden><b id="delN" role="status"></b><button class="lbtn htool" id="delUndo" title="Put these photos back where they were">undo</button><button class="lbtn htool" id="delVia" aria-label="Close" title="Close this line. The photos stay deleted">✕</button></div>
       <div class="cards" id="cards"><div class="trayempty">finished photos<br>land here<small>or drop scans, photos and PDFs here</small></div></div>
       <div class="dropov"><b>drop to add</b><span>scans of the whole glass, photos already cut, multi-page TIFF and PDF from a scanner: SCN cuts, straightens, reads and files them like its own scans</span></div>
@@ -2565,7 +2567,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
         </div>
       </div>
       <div class="csec xp xfilm" data-sec="xfilm" id="xpFilm"><div class="csh"><b title="Click: fold / unfold">film controls</b><span class="xr"><button class="ctg off" id="xpLega" title="LINKED: when you press APPLY, these values also go to the film controls on the main page, so the next frames are scanned the same way. NOT LINKED: they are only for this frame.">not linked</button><button class="ctg off creset" id="xpFilR" title="Back to the values used for the scan">reset</button></span></div>
-        <div class="cbody"><div class="creg"><div class="rg rx" data-x="xf_luce"></div><div class="rg rx" data-x="xf_contrasto"></div><div class="rg rx" data-x="xf_temp"></div><div class="rg rx" data-x="xf_tinta"></div><div class="rg rx" data-x="xf_nitid"></div></div>
+        <div class="cbody"><div class="oseg xneu"><button data-neu title="EYEDROPPER: then click on something in the photo that was white or grey (a shirt, a wall, the border of the print). SCN sets temperature and tint so that it is neutral"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14 6l4 4M12 8l4 4-8 8H4v-4z"/><path d="M16 3l5 5-3 3-5-5z" fill="currentColor"/></svg>pick neutral white</button></div><div class="creg"><div class="rg rx" data-x="xf_luce"></div><div class="rg rx" data-x="xf_contrasto"></div><div class="rg rx" data-x="xf_temp"></div><div class="rg rx" data-x="xf_tinta"></div><div class="rg rx" data-x="xf_nitid"></div></div>
         <p class="cnum" id="xpFilT"></p><button class="obtn" id="xpFilP" title="Give this frame the values that the film controls on the main page have now. The main page does not change">copy from main page</button></div>
       </div>
       <div class="csec" data-sec="auto"><div class="csh"><b title="Click: fold / unfold">auto restore</b><button class="ctg" id="rpRest" title="SCN's automatic restore of faded colours and contrast: on / off">on</button></div>
@@ -2587,7 +2589,7 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
         <div class="cbody creg" id="rpRegLight"></div>
       </div>
       <div class="csec" data-sec="colour"><div class="csh"><b title="Click: fold / unfold · double-click: all of COLOUR back to 0">colour</b><button class="ctg off creset" data-g="colour" title="Temperature, tint, vibrance, saturation back to 0">reset</button></div>
-        <div class="cbody creg" id="rpRegColour"></div>
+        <div class="cbody"><div class="oseg xneu"><button data-neu title="EYEDROPPER: then click on something in the photo that was white or grey (a shirt, a wall, the border of the print). SCN sets temperature and tint so that it is neutral"><svg class="li" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><path d="M14 6l4 4M12 8l4 4-8 8H4v-4z"/><path d="M16 3l5 5-3 3-5-5z" fill="currentColor"/></svg>pick neutral white</button></div><div class="creg" id="rpRegColour"></div></div>
       </div>
       <div class="csec xp" data-sec="xdetail" data-chiusa><div class="csh"><b title="Click: fold / unfold">noise and sharpness</b></div>
         <div class="cbody">
@@ -2802,7 +2804,12 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
         <div class="dcrow"><span class="dcl">file colour space</span>
           <div class="sw row" id="swSpace" style="--c:var(--orange)" data-k="spazio" data-up="srgb" data-down="adobe" title="sRGB: for screens, web and phones (choose this if unsure) · ADOBE RGB: a wider range of colours, for printing and photo editing. The colour profile is saved inside every file">
             <div class="opt" data-v="srgb"><i></i>sRGB</div><div class="opt" data-v="adobe"><i></i>Adobe RGB</div></div></div>
-        <div class="sublab" style="margin-top:14px">ai models</div>
+        <div class="sublab" style="margin-top:14px">photo program</div>
+        <div class="dcrow"><span class="dcl">open the photos in</span><select class="cndin notr" id="edSel" style="flex:none;width:240px;margin-left:auto" aria-label="open the photos in"></select><button class="dcb" id="edPick" style="flex:none" title="Any program that opens photos: Photoshop, PhotoCraft, Affinity, GIMP, Krita…">CHOOSE…</button></div>
+        <div class="dcrow"><span class="dcl">as</span><select class="cndin" id="edFmt" style="flex:none;width:240px;margin-left:auto" aria-label="as" title="Automatic: the richest file that program opens. PSD keeps the scan and what SCN did on separate layers: you can change them, hide them or delete them"><option value="">automatic</option><option value="psd">PSD with layers</option><option value="tiff">TIFF 16-bit</option><option value="png">PNG</option></select></div>
+        <div class="dnote" id="edNote" style="padding:6px 0 10px">The button with the arrow on each photo opens it there. When you save it in that program, the photo changes in SCN too; right click on it to go back to the scan.</div>
+        <div class="dnote" id="edPath" style="padding:0 0 14px;word-break:break-all"></div>
+        <div class="sublab">ai models</div>
         <div class="dcrow"><span class="dcl">models folder</span><span class="dcv notr" id="mdlDir" style="text-transform:none;text-align:right;word-break:break-all">—</span></div>
         <div class="dcrow"><button class="dcb" id="mdlPick" title="Choose where the AI models are kept, for example on a bigger disk. SCN makes its own SCN_models folder inside."><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 3h4l1 1.5h5V10H1z"/></svg>CHOOSE FOLDER…</button>
           <button class="dcb" id="mdlRst" title="Back to the models folder next to SCN">STANDARD</button></div>
@@ -2818,6 +2825,29 @@ body.anim.anedita #anOut{display:none!important}body.anim.anedita main{grid-temp
             <div class="opt" data-v="on"><i></i>on</div><div class="opt" data-v="off"><i></i>off</div></div></div>
         <div class="dcrow" id="aggRow" hidden><span class="dcv" id="aggTxt" style="text-transform:none"></span><button class="dcb" id="aggNow" style="flex:none" hidden>RESTART AND UPDATE</button></div>
         <div class="dnote" id="aggNote" style="padding:6px 0 14px">When there is a new version a notice appears: press UPDATE and SCN downloads it from GitHub, checks it and installs it. Your archive is not touched.</div>
+      </div></div>
+  </div>
+</div>
+<!-- (5.34) le scansioni in un catalogo di Lightroom Classic o di LightCraft -->
+<div class="modal" id="catm">
+  <div class="mbox dbox">
+    <div class="mtop"><div class="ttl"><b>CATALOG</b><span>Lightroom Classic · LightCraft</span></div><button id="catX" title="Close (Esc)">✕</button></div>
+    <div><div class="dcol" style="border-top:0">
+        <div class="sublab">where</div>
+        <div class="dcrow"><span class="dcl">program</span><div class="sw row notr" id="catP" style="--c:var(--orange)"></div></div>
+        <div id="catCorpo">
+        <div class="dcrow"><span class="dcl">catalog</span><div class="sw row" id="catN"><div class="opt" data-v="0"><i></i>existing</div><div class="opt" data-v="1"><i></i>new</div></div></div>
+        <div class="dcrow" id="catC"><select class="cndin notr" id="catL" style="flex:1;min-width:0" aria-label="catalog"></select><button class="dcb" id="catPick" style="flex:none">CHOOSE…</button></div>
+        <div class="dcrow" id="catNu"><span class="dcl">name</span><input class="cndin notr" id="catNome" maxlength="80" spellcheck="false" style="flex:1;min-width:0"><button class="dcb" id="catDove" style="flex:none" title="Choose the folder where the new library is made">FOLDER…</button></div>
+        <div class="dnote" id="catD" style="padding:2px 0 10px;word-break:break-word"></div>
+        <div class="sublab">which photos</div>
+        <div class="dcrow"><div class="sw row" id="catQ" style="--c:var(--orange);flex:1"></div></div>
+        <div class="dcrow"><span class="dcl">collection</span><input class="cndin notr" id="catA" maxlength="120" spellcheck="false" style="flex:1;min-width:0" title="The photos also go in a collection (an album) with this name. Empty: no collection"></div>
+        <div class="dcrow"><span class="dcl">backs too</span><div class="sw row" id="catR"><div class="opt" data-v="1"><i></i>on</div><div class="opt" data-v="0"><i></i>off</div></div></div>
+        <div class="dnote" style="padding:6px 0 10px">Titles, the writing on the backs, dates, places, people, labels, author and rights go with the photos. The photos stay in SCN's archive: the catalog shows them from there. What you have already written in the catalog is not changed.</div>
+        <div class="dcrow"><button class="dcb pri" id="catFai">ADD</button></div>
+        </div>
+        <div class="dnote" id="catMsg" role="status" style="padding:2px 0 14px"></div>
       </div></div>
   </div>
 </div>
@@ -3143,8 +3173,8 @@ function handle(m){
       if(m.layout) setLayout(m.layout);                                    // (5.03) i nomi dell'archivio, prima di disegnare
       Object.assign(S,{busy:m.busy,health:m.health,scanner:m.scanner,t0:m.t0,progress:m.progress,reviewed:m.reviewed,settings:m.settings,results:m.results||[],nomi:m.nomi||{},iptc:m.iptc||{},counter:m.counter,pending:m.pending_fronts});
       $('#ver').textContent = m.version; S.agg=m.agg; S.cond=m.cond; paintAgg(); paintCond(); if(m.update) showUpdate(m.update);
-      ritMod(m.rit); selPaint();
-      S.boxes = m.boxes||[]; if(m.preview_size) S.size = m.preview_size; S.film=!!m.film_preview; S.hasRaw=!!m.has_raw; S.geo=m.film_geo||[]; S.fkind=m.fkind||null;
+      ritMod(m.rit); edPaint(m.ed); selPaint();
+      S.boxes = m.boxes||[]; if(m.preview_size) S.size = m.preview_size; S.film=!!m.film_preview; S.hasRaw=!!m.has_raw; S.geo=m.film_geo||[]; S.fkind=m.fkind||null; S.feeder=m.feeder||null; dueViste(m.viste||0,!!m.due);
       if(m.device){ S.device=m.device; paintDevice() }
       if(m.first_run && !$('#devm').classList.contains('on')) openDevs('first');
       if(m.preview) loadPreview(m.preview);
@@ -3161,9 +3191,10 @@ function handle(m){
     case 'progress': S.progress=[m.i,m.n]; paintProgress(); break;
     case 'preview':
       if(!m.reanalyzed){ HIST.u=[]; HIST.r=[] }
-      S.size=m.size; S.boxes=m.boxes; S.reviewed=m.reviewed; S.film=!!m.film; S.hasRaw=!!m.has_raw; S.geo=m.geo||[]; S.fkind=m.fkind||null; selBox=-1;
+      S.size=m.size; S.boxes=m.boxes; S.reviewed=m.reviewed; S.film=!!m.film; S.hasRaw=!!m.has_raw; S.geo=m.geo||[]; S.fkind=m.fkind||null; S.feeder=m.feeder||null; selBox=-1;
       loadPreview(m.ver); paintBoxes(); paintBusy(); paintDevice(); fitBed(); paintSettings(); paintFilmCtl(); setDpi(curDpi()); break;
     case 'boxes': S.boxes=m.boxes; paintBoxes(); paintBusy(); paintPick(); if(isFilm()) setDpi(curDpi()); break;
+    case 'viste': dueViste(m.n); break;                                   // (5.34) il secondo monitor si e' aperto o chiuso
     case 'pick_hint': pickAuto=!!m.auto; paintPick(); toast('CLICK ON THE PHOTO'); break;
     case 'box_state': if(S.boxes[m.idx]){ S.boxes[m.idx].state=m.state; paintBoxes(); paintLamp() } break;
     case 'result': S.results.unshift(m.result); addCard(m.result, true); trayCount(); break;
@@ -3198,6 +3229,8 @@ function handle(m){
     case 'nomi': S.nomi=m.nomi||{}; nomiPaint(); break;
     case 'iptc': S.iptc=m.iptc||{}; infoPaint(); break;
     case 'ritocco': ritMod(m.rit); break;
+    case 'editor': edPaint(m.ed); break;   // (5.34)
+    case 'catalogo': if($('#catm').classList.contains('on')) catLoad(); break;
     case 'ritoccata': { const r=cardData(m.name); if(r){ r.v=m.v; r.rest=m.rest; document.querySelectorAll(`.card[data-n="${CSS.escape(m.name)}"]`).forEach(c=>{ addRestBtn(c, r); const im=c.querySelector('.ph img'); if(im) im.src=thumbSrc(r) }) } } break;
     case 'results_reset': S.results=m.results||[]; paintResults(); break;
     case 'lab_apply': labSaveMsg(m); break;
@@ -3263,7 +3296,7 @@ addEventListener('DOMContentLoaded',()=>{ try{ const mo=new MutationObserver(()=
 function paintBusy(){
   const b=S.busy; $('#glass').classList.toggle('busy',b);
   if(b && pickT) pickCancel(); paintPick();
-  $('#kScan').disabled=b; $('#kPrev').disabled=b; $('#kStop').disabled=!b;
+  $('#kScan').disabled=b; $('#kPrev').disabled=b; $('#kStop').disabled=!b; $('#bEspelli').hidden=!S.feeder; $('#bEspelli').disabled=b;     // (5.34) caricatori Nikon
   $('#kRescan').disabled = b || jobMode==='docs' || !S.boxes.some(x=>x.on) || !S.boxes.some(x=>x.state==='done');   // (4.57) solo dopo una scansione
   $('#kStop').classList.toggle('armed', b && S.stopping===1);
   $('#stopLbl').innerHTML = !b? 'STOP' : S.stopping===1? 'STOP<br>NOW' : S.stopping===2? 'STOPPING…' : 'STOP';
@@ -3672,6 +3705,7 @@ function lenteSet(on){
   click(on?1900:1300,.015); lenteDraw();
 }
 new MutationObserver(()=>{ if(LENS.on) lenteDraw() }).observe($('#prev'), {attributes:true, attributeFilter:['class','src']});   // (5.32) l'anteprima compare o sparisce a mouse fermo
+$('#bEspelli').onclick = () => { if(S.busy) return; clunk(); post('/api/espelli') };                                 // (5.34)
 $('#bLente').onclick = () => { LENS.temp=false; lenteSet(!LENS.on) };
 window.addEventListener('pointermove', e => { LENS.x=e.clientX; LENS.y=e.clientY; if(LENS.on) lenteDraw() }, {passive:true});
 $('#glass').addEventListener('wheel', e => {
@@ -4218,7 +4252,7 @@ function cardEl(r){
     b.onclick=()=>openPick(r.name); rb.prepend(b);
   }
   const pb=d.querySelector('.pickbtn'); if(pb) pb.onclick=()=>openPick(r.name);
-  addSelBtn(d, r); addRestBtn(d, r); addDelBtn(d, r);
+  addSelBtn(d, r); addRestBtn(d, r); addEdBtn(d, r); addDelBtn(d, r);
   d.querySelectorAll('.rb button[data-k]').forEach(b=>b.onclick=()=>{ click(1500,.02); rotOptimistic(r.name, +b.dataset.k);
     post('/api/rotate',{name:r.name,k:+b.dataset.k}).then(ok=>{ if(ok===false){ const q=ROTQ[r.name]; if(q) q.pop();
       document.querySelectorAll(`.card[data-n="${CSS.escape(r.name)}"] .ph img`).forEach(im=>rotPaint(r.name, im, true)) } }) });
@@ -4239,6 +4273,15 @@ function addRestBtn(d, r){
   const b=document.createElement('button'); b.className='rs'; b.innerHTML='<svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" stroke-linecap="square"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M12 6L13.5 10.5L18 12L13.5 13.5L12 18L10.5 13.5L6 12L10.5 10.5Z" fill="currentColor" stroke="none"/></svg>';
   b.title= r.rest? 'Restored copy ready ('+r.rest+'). Click: before / after, dust and restore controls' : 'Before / after: levels, light, colour, curves, noise, sharpness'; b.onclick=()=>openCmp(r.name); rb.appendChild(b);
 }
+/* (5.34) APRI IN PHOTOSHOP (o nel programma scelto in SETTINGS): quello che si salva li' torna qui */
+const ED_IC='<svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M10 5H4v15h15v-6"/><path d="M14 3h7v7M21 3L11 13"/></svg>'; let EDP={};
+const edTit=()=>EDP.nome? SCN_I18N.t(`Open in ${EDP.nome}`)+'. '+SCN_I18N.t('When you save there, the photo changes here too') : SCN_I18N.t('Open in a photo program: choose it in SETTINGS');
+function addEdBtn(d, r){ const rb=d.querySelector('.rb'); if(!rb||rb.querySelector('.ed')||nomeId(r.name)!==r.name) return; const b=document.createElement('button'); b.className='ed'; b.innerHTML=ED_IC; b.title=edTit(); b.setAttribute('aria-label',b.title); b.classList.toggle('on',(EDP.esterne||[]).includes(r.name)); b.onclick=()=>{ click(1500,.02); edApri([r.name]) }; rb.appendChild(b) }
+async function edApri(N){ const j=await jpost('/api/editor_apri',{names:N}); if(j&&j.ok) return toast(SCN_I18N.t(`OPENING IN ${(EDP.nome||'').toUpperCase()}…`)); toast((j&&j.msg)||'NO ANSWER FROM THE APP'); if(j&&j.manca){ openSet(); $('#edSel').scrollIntoView({block:'center'}) } }
+function edPaint(ed){ if(!ed) return; EDP=ed; const L=ed.lista||[], s=$('#edSel'), suo=!ed.auto&&ed.nome&&!L.includes(ed.nome);
+  s.innerHTML=`<option value="">${'automatic'+(L.length? ' · '+mdlEsc(L[0]) : '')}</option>`+L.map(n=>`<option>${mdlEsc(n)}</option>`).join('')+(suo? `<option>${mdlEsc(ed.nome)}</option>` : ''); s.value=ed.auto? '' : ed.nome; $('#edFmt').value=ed.fmt||'';
+  $('#edPath').textContent=ed.path||SCN_I18N.t('No photo program found on this computer: press CHOOSE and show SCN where it is.'); $('#edPath').classList.toggle('notr',!!ed.path);
+  document.querySelectorAll('.card .rb .ed').forEach(b=>{ b.title=edTit(); b.setAttribute('aria-label',b.title); b.classList.toggle('on',(ed.esterne||[]).includes(b.closest('.card').dataset.n)) }) }
 let cmpPos=.5, cmpData=null;
 function cmpSet(x){ cmpPos=Math.max(0,Math.min(1,x)); $('#cmpRest').style.clipPath=$('#cmpTRw').style.clipPath=`inset(0 0 0 ${cmpPos*100}%)`; $('#cmpCut').style.left=(cmpPos*100)+'%' }
 let CMPN='';
@@ -4258,7 +4301,7 @@ async function openCmp(name){
   $('#cmpRest').src=`/view/${encodeURIComponent(name)}?src=rest&w=${w}&v=${v}`;
   cmpModeSet('compare'); clearTimeout(CM.t); CM.t=null; CM.su=false; $('#cmpMode').classList.add('vivo'); cmpModeVivo(false, 1800);
   try{ cmpData=await (await fetch('/api/rest?name='+encodeURIComponent(name))).json() }catch(e){ cmpData=null }
-  rpInit(name, cmpData);
+  rpInit(name, cmpData); secInvia();
   const n=(cmpData&&cmpData.punti||[]).length;
   const cmpLbl=(t,tok)=>`<span>${t}</span> · <span class="notr">${dirLabel(cmpData&&cmpData.film&&tok==='pronte'? 'cut_film' : REST_KEY[tok]||tok).replace(/[&<>]/g,'')}</span>`;   // (5.03) cartella vera del profilo, non tradotta
   $('#cmpTL').innerHTML=cmpLbl('ORIGINAL', cmpData&&cmpData.orig_dir||'originali'); $('#cmpTR').innerHTML=cmpLbl('RESTORED', cmpData&&cmpData.rest_dir||'pronte');
@@ -4273,7 +4316,7 @@ async function openCmp(name){
 function closeCmp(){ if(!RP.dirty) return closeCmpNow(); if($('#cmpAsk').classList.contains('on')) return; click(900,.02); $('#cmpAsk').classList.add('on'); $('#cmpAskY').focus() }
 function cmpAskOpen(){ return $('#cmpAsk').classList.contains('on') }
 function cmpAskCancel(){ $('#cmpAsk').classList.remove('on') }
-function closeCmpNow(){ $('#cmpAsk').classList.remove('on'); $('#cmp').classList.remove('on'); $('#cmpOrig').src=''; $('#cmpRest').src=''; RP.name=null; RP.dirty=false; xpPesca('') }
+function closeCmpNow(){ $('#cmpAsk').classList.remove('on'); $('#cmp').classList.remove('on'); $('#cmpOrig').src=''; $('#cmpRest').src=''; RP.name=null; RP.dirty=false; xpPesca(''); secInvia() }
 // (4.69) PANNELLO R: un piccolo Lightroom per il restauro di questa foto. Polvere (forza, puntini da lasciare o da
 // togliere a mano), restauro dei colori (quanto), cosa e' cambiato, applica. L'originale non si tocca mai.
 const RP={name:null, p:null, p0:null, dirty:false, tool:'', addmm:0.6, seq:0, data:null, t:null, z:1, mapOn:false, last:null};
@@ -4372,12 +4415,12 @@ function rpSpots(){ const D=RP.data, svg=$('#cmpSvg'); if(!D||!D.size) return; c
   svg.innerHTML = (D.punti||[]).map(([x,y,r])=>sq(x,y,r,'#e6332a')).join('') + (D.tenuti||[]).map(([x,y,r])=>sq(x,y,r,'#ffffff',true)).join('')
     + (D.aggiunti||[]).map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${Math.max(r*0.8, m*0.6)}" fill="none" stroke="#28c85a" stroke-width="${sw}"/>`).join('') }
 function rpChange(){ RP.dirty=true; $('#cmpTRi').hidden=true; rpPaint(); clearTimeout(RP.t); RP.t=setTimeout(rpTry, 150) }   // (5.08) l'anteprima ora e' veloce: si aspetta meno
-async function rpTry(){ if(!RP.name) return; const q=++RP.seq; $('#cmpBusy').hidden=false;
+async function rpTry(){ if(!RP.name) return; const q=++RP.seq; $('#cmpBusy').hidden=false; if(!XP.azione) secInvia();
   const w=Math.min(3000, Math.round(Math.max(innerWidth, innerHeight)*(devicePixelRatio||1)));
   let r=null; try{ r=await (await fetch('/api/rest_try',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:RP.name, params:RP.p, w, esp:xpChiede()})})).json() }catch(_){ }
   if(q!==RP.seq) return; $('#cmpBusy').hidden=true;
   if(!r||!r.ok){ XP.inviata=null; toast('RESTORE: '+((r&&r.error)||'not possible')); return }
-  xpArriva(r);
+  const az=!!XP.inviata; xpArriva(r); if(az) secInvia();
   RP.last=r; $('#cmpRest').src=RP.mapOn&&r.mappa? r.mappa : r.img; RP.data={punti:r.punti, tenuti:r.tenuti, aggiunti:r.aggiunti, size:r.size, info:r.info, dpi:r.dpi};
   $('#cmpSum').textContent=r.summary||''; rpPaint(); cmpTileSoon() }
 $('#rpDust').onclick=()=>{ if(!RP.p) return; click(1500,.02); RP.p.polvere=!RP.p.polvere; rpChange() };
@@ -4560,7 +4603,8 @@ function xpChiede(){ if(!xpE()) return null; const b=$('#xpDet'), f=devicePixelR
   return Object.assign({tagli:XP.tagli}, b.offsetWidth? {dett:{x:XP.dett.x,y:XP.dett.y,w:Math.round(b.clientWidth*f),h:Math.round(b.clientHeight*f)}} : {}, a||{}) }
 function xpArriva(r){ const e=r.params&&r.params.esperto; if(!e||!xpE()) return; const mio=xpE();
   if(XP.inviata){ mio.livelli=e.livelli; mio.occhi=e.occhi; XP.inviata=null; const m=r.msg;
-    if(m&&m[0]==='red_found') toast(m[2]<0? 'THE FACE FINDER IS MISSING · USE BY HAND' : m[1]? (m[1]===1? '1 RED PUPIL CORRECTED' : m[1]+' RED PUPILS CORRECTED') : m[2]? 'NO RED EYES IN THIS PHOTO' : 'NO FACE FOUND · USE BY HAND'); else if(m) toast('NO RED PUPIL THERE · CLICK IN THE MIDDLE OF IT') }
+    if(r.neutro){ if(r.neutro.film) mio.film=Object.assign({},r.neutro.film); RP.p.reg=Object.assign({},RP.p.reg,r.neutro.reg); rpRegPaint(); rpXPaint() }      // (5.34)
+    if(m&&m[0].startsWith('neutro')) toast(neuDice(m),4200); else if(m&&m[0]==='red_found') toast(m[2]<0? 'THE FACE FINDER IS MISSING · USE BY HAND' : m[1]? (m[1]===1? '1 RED PUPIL CORRECTED' : m[1]+' RED PUPILS CORRECTED') : m[2]? 'NO RED EYES IN THIS PHOTO' : 'NO FACE FOUND · USE BY HAND'); else if(m) toast('NO RED PUPIL THERE · CLICK IN THE MIDDLE OF IT') }
   if(!mio.tipo) mio.tipo=e.tipo; if(r.reg){ XP.reg=r.reg; if(!mio.film){ mio.film=Object.assign({},e.film); if(RP.p0&&RP.p0.esperto&&!RP.p0.esperto.film) RP.p0.esperto.film=Object.assign({},e.film) } rpXPaint() } XP.hin=r.hist_in; XP.hout=r.hist||null; XP.ret=r.retino||0;
   { const h=XP.hout&&XP.hout.l, t=h? h.reduce((a,b)=>a+b,0)||1 : 1; $('#xpClip').classList.toggle('perso', !!h&&(h[0]/t>.02||h[h.length-1]/t>.02)) }   // un quadratino rosso: qualcosa e' nero o bianco pieno
  
@@ -4568,7 +4612,7 @@ function xpArriva(r){ const e=r.params&&r.params.esperto; if(!e||!xpE()) return;
   xpPaint() }
 function xpFa(a){ if(!xpE()) return; click(1500,.02); XP.azione=a; RP.dirty=true; clearTimeout(RP.t); rpTry() }
 function xpPesca(a){ XP.pesca=a; const v=$('#cmpView'); if(!v) return; v.classList.toggle('pesca', !!a); $('#xpPick').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.a===a));
-  $('#xpDetP button').classList.toggle('on', a==='dett'); $('#xpEye').classList.toggle('on', a==='occhio'); if(a){ RP.tool=''; v.classList.remove('tool'); $('#rpTool').querySelectorAll('button').forEach(b=>b.classList.toggle('on', !b.dataset.t)); cmpModeSet('after') } }
+  document.querySelectorAll('#cmpSide [data-neu]').forEach(b=>b.classList.toggle('on', a==='neutro')); $('#xpDetP button').classList.toggle('on', a==='dett'); $('#xpEye').classList.toggle('on', a==='occhio'); if(a){ RP.tool=''; v.classList.remove('tool'); $('#rpTool').querySelectorAll('button').forEach(b=>b.classList.toggle('on', !b.dataset.t)); cmpModeSet('after') } }
 function xpPaint(){ const e=xpE(); if(!e) return; document.querySelectorAll('.xch button').forEach(b=>b.classList.toggle('on', b.dataset.c===XP.can)); const L=e.livelli[XP.can];
   $('#xpLevN').querySelectorAll('input').forEach(i=>{ if(document.activeElement!==i) i.value= i.dataset.i==='1'? (+L[1]).toFixed(2) : Math.round(L[+i.dataset.i]) });
   $('#xpLevR').classList.toggle('off', XP_CH.every(c=>''+e.livelli[c]===''+XP_L0)); $('#xpCurR').classList.toggle('off', XP_CH.every(c=>''+e.curve[c]===''+XP_C0));
@@ -4641,6 +4685,27 @@ $('#xpClip').onclick=()=>{ if(!xpE()) return; click(1500,.02); XP.tagli=!XP.tagl
 $('#xpCurP').onclick=e=>{ const b=e.target.closest('button'); if(!b||!xpE()) return; click(1500,.02); xpE().curve[XP.can]=({s1:[[0,0],[64,54],[192,202],[255,255]],s2:[[0,0],[64,42],[192,214],[255,255]],su:[[0,0],[118,148],[255,255]],giu:[[0,0],[138,108],[255,255]]})[b.dataset.p]; XP.sel=-1; xpPaint(); rpChange() };
 $('#xpPick').onclick=$('#xpDetP').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; click(1500,.02); xpPesca(XP.pesca===b.dataset.a? '' : b.dataset.a) };
 $('#xpEye').onclick=()=>{ click(1500,.02); xpPesca(XP.pesca==='occhio'? '' : 'occhio') };
+/* (5.34) SECONDO MONITOR: secondo.html mostra il vetro e la foto; qui il tasto e "che cosa sto guardando" */
+let DUE=null, dueN=0, dueSel=null; function secInvia(){ if(!dueN) return; const n=RP.name, o={name:n||null, params:n? RP.p : null, box:selBox>=0? selBox : null}; post('/api/secondo',o) }
+function dueViste(n, prima){ const era=dueN; dueN=n; $('#bDue').classList.toggle('on',n>0); if(n>era&&n>0) secInvia(); if(prima!==undefined&&prima&&!n&&!dueViste.fatto){ dueViste.fatto=true; dueApri(true) } }
+async function dueApri(sola){ for(let i=0;i<20&&sola&&!(window.pywebview&&window.pywebview.api&&window.pywebview.api.secondo);i++) await new Promise(r=>setTimeout(r,150));
+  const a=window.pywebview&&window.pywebview.api; if(a&&a.secondo){ const r=await a.secondo(!!sola).catch(()=>null); if(!sola){ post('/api/secondo',{aperta:!!(r&&r.aperta)}); if(r&&r.aperta&&r.unico) toast('ONLY ONE MONITOR: THE WINDOW OPENS ON THIS ONE') } return }
+  if(sola) return; if(dueN&&DUE&&!DUE.closed){ DUE.close(); DUE=null; return } let p='popup,width='+Math.min(1400,screen.availWidth-80)+',height='+Math.min(900,screen.availHeight-80), uno=true;
+  try{ if('getScreenDetails' in window&&screen.isExtended){ const d=await getScreenDetails(), o=d.screens.find(s=>s!==d.currentScreen); if(o){ uno=false; p=`popup,left=${o.availLeft},top=${o.availTop},width=${o.availWidth},height=${o.availHeight}` } } }catch(e){ uno=false }
+  DUE=window.open('/secondo','scn_secondo',p); if(!DUE) toast('THE BROWSER BLOCKED THE WINDOW: ALLOW IT AND TRY AGAIN'); else if(uno) toast('DRAG THE NEW WINDOW TO YOUR OTHER MONITOR, THEN PRESS F') }
+$('#bDue').onclick=()=>{ click(1500,.02); dueApri(false) }; window.addEventListener('pagehide',()=>{ if(DUE&&!DUE.closed) DUE.close() });
+setInterval(()=>{ if(dueN&&!RP.name&&selBox!==dueSel){ dueSel=selBox; if(selBox>=0) secInvia() } },200);
+/* (5.34) contagocce del bianco neutro: nel pannello R e, per tutto il rullino, sull'anteprima della pellicola */
+const neuDice=m=> m[0]==='neutro'? (m[1]<=.6? 'IT IS ALREADY NEUTRAL' : m[2]<=1.5? 'NEUTRAL: THE COLOUR CAST IS GONE' : 'COLOUR CAST REDUCED: IT IS TOO STRONG TO GO AWAY COMPLETELY')
+  : ({bn:'BLACK AND WHITE: THERE IS NO COLOUR TO CORRECT', pieno:'THAT POINT IS BURNT OUT: CLICK ON A WHITE THAT IS A LITTLE DARKER', nero:'THAT POINT IS TOO DARK: CLICK ON A WHITE OR A GREY', fuori:'CLICK INSIDE THE PHOTO'})[m[1]];
+$('#cmpSide').addEventListener('click',e=>{ const b=e.target.closest('[data-neu]'); if(!b||!xpE()) return; click(1500,.02); const on=XP.pesca!=='neutro'; xpPesca(on? 'neutro' : ''); if(on) toast('CLICK ON SOMETHING WHITE OR GREY IN THE PHOTO') });
+let NEU=false; function neuSet(on){ NEU=on; $('#fNeu').classList.toggle('on',on); $('#ov').classList.toggle('neu',on) }
+$('#fNeu').onclick=e=>{ e.preventDefault(); e.stopPropagation(); if(S.busy) return toast('wait for the current job to finish'); if(!S.film||prevVer===0) return toast('DO A PREVIEW OF THE FILM FIRST'); click(1500,.02); neuSet(!NEU); if(NEU) toast('CLICK ON SOMETHING WHITE OR GREY IN THE PREVIEW') };
+$('#ov').addEventListener('pointerdown', async e=>{ if(!NEU||e.button!==0) return; e.preventDefault(); e.stopImmediatePropagation(); const b=$('#ov').getBoundingClientRect(), x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height; neuSet(false);
+  let r=null; try{ r=await (await fetch('/api/neutro',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({x,y})})).json() }catch(_){ }
+  if(!r) return toast('NO ANSWER FROM THE APP'); if(!r.ok) return toast(neuDice(['neutro_no',r.error])||'DO A PREVIEW OF THE FILM FIRST',4200);
+  const ug=S.settings.temp===r.temp&&(S.settings.tinta||0)===r.tinta; setSl('temp',r.temp); setSl('tinta',r.tinta); click(2300,.02); toast(neuDice(['neutro',ug?0:9,r.oltre?9:0]),4200) }, {capture:true});
+window.addEventListener('keydown', e=>{ if(e.key==='Escape'&&NEU){ e.stopImmediatePropagation(); neuSet(false) } }, {capture:true});
 $('#cmpSide').addEventListener('click',e=>{ const b=e.target.closest('[data-az]'); if(b) xpFa({azione:b.dataset.az}) });
 $('#cmpView').addEventListener('click',e=>{ if(!XP.pesca||!xpE()||e.target.closest('.cmode')) return; const b=$('#cmpW').getBoundingClientRect(); if(!b.width) return; const x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height; if(x<0||y<0||x>1||y>1) return;
   if(XP.pesca==='dett'){ XP.dett={x,y}; xpPesca(''); click(1500,.02); rpTry() } else { const a=XP.pesca; if(a!=='occhio') xpPesca(''); xpFa({azione:a,x,y}) } });
@@ -5188,12 +5253,12 @@ addEventListener('resize',griPoi); new ResizeObserver(griPoi).observe($('#modMod
 let CTX=null;
 function ctxApri(e,c){ const n=c.dataset.n, id=nomeId(n)===n? n : '', tante=!!id&&SEL.has(id)&&SEL.size>1, N=tante? [...SEL] : [n], b=q=>!!c.querySelector(q), m=$('#ctxM'); CTX={c,n,N,tante,x:e.clientX,y:e.clientY};
   const v=(a,t,k)=>`<button data-a="${a}"${k?' class="'+k+'"':''}>${t}</button>`;
-  m.innerHTML=`<div class="rl notr">${tante? SCN_I18N.t(`${N.length} photos`) : nomeEsc((S.nomi||{})[id]? S.nomi[id]+' · '+n : n)}</div>`+(tante? '' : v('apri','open')+(b('.rs')? v('edit','edit…') : ''))+(id? v('preset','preset or film look…')+v('dati','labels and data…')+v('anima','animate…') : '')+(!tante&&id? v('nome','rename') : '')
+  m.innerHTML=`<div class="rl notr">${tante? SCN_I18N.t(`${N.length} photos`) : nomeEsc((S.nomi||{})[id]? S.nomi[id]+' · '+n : n)}</div>`+(tante? '' : v('apri','open')+(b('.rs')? v('edit','edit…') : ''))+(id? v('preset','preset or film look…')+v('dati','labels and data…')+v('anima','animate…')+v('ed',EDP.nome? `open in ${nomeEsc(EDP.nome)}` : 'open in a photo program…')+(!tante&&(EDP.esterne||[]).includes(id)? v('torna','back to the scan') : '')+v('cat','add to a catalog…') : '')+(!tante&&id? v('nome','rename') : '')
     +`<hr>`+v('sx','rotate left')+v('dx','rotate right')+(!tante&&b('.rc')? v('taglio','cut again…') : '')+(b('.ai')? v('leggi','read again') : '')+(!tante&&b('.sw2')? v('fronte','change its front…') : !tante&&/^CS_\d{4,}$/.test(n)? v('retro','this is a back…') : '')
     +`<hr>`+(!tante&&nomeId(n)? v('scegli',SEL.has(nomeId(n))? 'deselect' : 'select') : '')+v('via','delete…','ko');
   m.hidden=false; m.style.left=Math.max(4,Math.min(innerWidth-m.offsetWidth-6,e.clientX))+'px'; m.style.top=Math.max(4,Math.min(innerHeight-m.offsetHeight-6,e.clientY))+'px'; m.querySelector('button').focus({preventScroll:true}) }
 async function ctxFai(a){ const {c,n,N,tante,x,y}=CTX, id=nomeId(n), su=q=>{ const b=c.querySelector(q); if(b) b.click() };
-  if(a==='apri') post('/api/open',{name:n}); else if(a==='edit') openCmp(n); else if(a==='dati') openLog(N); else if(a==='nome') nomeEdit(c.querySelector('.cnw')); else if(a==='taglio') su('.rc'); else if(a==='leggi'){ if(!tante) su('.ai'); else jpost('/api/reanalyse',{nomi:N}).then(j=>toast(j&&j.ok? `READING ${N.length} PHOTOS AGAIN` : 'THE READER IS OFF: CHOOSE ONE IN SCANNER')) } else if(a==='retro') openPick(n); else if(a==='fronte') su('.sw2'); else if(a==='scegli') selTocca(n,false); else if(a==='via') delChiedi(N); else if(a==='anima') anDaFoto(N);
+  if(a==='apri') post('/api/open',{name:n}); else if(a==='edit') openCmp(n); else if(a==='dati') openLog(N); else if(a==='nome') nomeEdit(c.querySelector('.cnw')); else if(a==='taglio') su('.rc'); else if(a==='leggi'){ if(!tante) su('.ai'); else jpost('/api/reanalyse',{nomi:N}).then(j=>toast(j&&j.ok? `READING ${N.length} PHOTOS AGAIN` : 'THE READER IS OFF: CHOOSE ONE IN SCANNER')) } else if(a==='retro') openPick(n); else if(a==='fronte') su('.sw2'); else if(a==='scegli') selTocca(n,false); else if(a==='via') delChiedi(N); else if(a==='anima') anDaFoto(N); else if(a==='ed') edApri(N); else if(a==='cat') catApri(N); else if(a==='torna'){ const j=await jpost('/api/editor_torna',{name:n}); toast(j&&j.ok? 'BACK TO THE SCAN' : (j&&j.msg)||'NO ANSWER FROM THE APP') }
   else if(a==='preset'){ if(!tante){ SEL.clear(); SEL.add(id); SELU=id; selPaint() } preMenu({getBoundingClientRect:()=>({left:x,top:y,bottom:y,right:x,width:0,height:0})},'sel') }
   else if(a==='sx'||a==='dx'){ const k=a==='sx'? 1 : 3; if(!tante) return su(`[data-k="${k}"]`); toast(`ROTATING ${N.length} PHOTOS…`); for(const q of N){ const w=[...document.querySelectorAll('.card')].find(z=>z.dataset.n===q); await post('/api/rotate',{name:w? w.dataset.n : q,k}) } toast('DONE') } }
 $('#cards').addEventListener('contextmenu',e=>{ const c=e.target.closest('.card'); if(!c||e.target.closest('input')) return; e.preventDefault(); e.stopPropagation(); $('#preM').hidden=true; click(1500,.02); ctxApri(e,c) });
@@ -5207,7 +5272,7 @@ function selPaint(){ document.querySelectorAll('.card').forEach(c=>c.classList.t
 function selVia(){ SEL.clear(); SELU=''; selPaint() }
 function selTocca(n,shift){ const id=nomeId(n); if(!id) return; const F=ipNomi(), a=F.indexOf(SELU), b=F.indexOf(id); if(shift&&a>=0) F.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>SEL.add(x)); else if(SEL.has(id)) SEL.delete(id); else SEL.add(id); SELU=id; selPaint() }
 $('#cards').addEventListener('click',e=>{ const c=e.target.closest('.card'), q=e.target.closest('.csel'); if(!c||!(q||e.target.closest('.ph')&&(e.ctrlKey||e.metaKey||e.shiftKey))) return; e.stopPropagation(); e.preventDefault(); click(1500,.02); selTocca(c.dataset.n,e.shiftKey) },true);
-$('#selVia').onclick=selVia; $('#selAnim').onclick=()=>anDaFoto([...SEL]); $('#selTutte').onclick=()=>{ ipNomi().forEach(n=>SEL.add(n)); selPaint() };
+$('#selVia').onclick=selVia; $('#selEd').onclick=()=>{ click(1500,.02); edApri([...SEL]) }; $('#selCat').onclick=()=>{ click(1500,.02); catApri([...SEL]) }; $('#selAnim').onclick=()=>anDaFoto([...SEL]); $('#selTutte').onclick=()=>{ ipNomi().forEach(n=>SEL.add(n)); selPaint() };
 /* (5.32) FOLDER: clic = apre; il triangolino = menu; dentro, nomi / sottocartelle / formati / automazioni */
 let FD=null, fdT=null;
 const FDP={number:'number',text:'what is written',date:'date of the photo',year:'year of the photo',decade:'decade',place:'place',person:'person',people:'all the people',title:'title',scan_date:'day of the scan',scan_year:'year of the scan',scan_month:'month of the scan',kind:'print or film',roll:'roll'};
@@ -5284,8 +5349,33 @@ let MDL=null;
 const mdlEsc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const mdlGb=b=>b>=1e9? (b/1e9).toFixed(1)+' GB' : Math.max(1,Math.round(b/1e6))+' MB';
 const mdlApi=(action,extra)=>fetch('/api/modelli',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action},extra||{}))}).then(r=>r.json()).catch(()=>null);
-function openSet(){ $('#setm').classList.add('on'); paintSettings(); mdlLoad(); $('#setTema').textContent=$('#temaL').textContent||'SCN' }
+function openSet(){ $('#setm').classList.add('on'); jpost('/api/editor',{action:'stato'}).then(j=>j&&edPaint(j.ed)); paintSettings(); mdlLoad(); $('#setTema').textContent=$('#temaL').textContent||'SCN' }
 $('#bSet').onclick=()=>{ click(1500,.02); openSet() };
+const edFai=async(action,x)=>{ const j=await jpost('/api/editor',Object.assign({action},x)); if(!j||!j.ed) return toast('NO ANSWER FROM THE APP'); edPaint(j.ed); if(j.msg) toast(j.msg) };
+$('#edSel').onchange=e=>edFai(e.target.value? 'usa' : 'auto',{nome:e.target.value}); $('#edFmt').onchange=e=>edFai('fmt',{fmt:e.target.value}); $('#edPick').onclick=()=>{ click(1500,.02); edFai('scegli') };
+/* (5.34) CATALOG: le scansioni in un catalogo di Lightroom Classic o di LightCraft */
+let CT=null, CTS=[], CTQ='', CTN=false, CTR=false;
+const catApi=(action,x)=>jpost('/api/catalogo',Object.assign({action,nomi:CTS,prog:CT&&CT.prog},x));
+async function catApri(N){ CTS=N||[]; CTQ=N&&N.length? 'scelte' : 'ultime'; $('#catMsg').textContent=''; CT=null; const j=await catApi('stato'); if(!j||!j.ok) return toast('NO ANSWER FROM THE APP'); CT=j; CTN=!j.cataloghi.length; const d=new Date(), z=n=>String(n).padStart(2,'0'); $('#catA').value=`SCN ${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; $('#catNome').value='SCN'; $('#catm').classList.add('on'); catPaint() }
+async function catLoad(x){ const j=await catApi('stato',Object.assign({cat:$('#catL').value},x)); if(j&&j.ok){ CT=j; catPaint() } }
+function catPaint(){ const c=CT, q=c.quante, lr=c.prog==='lightroom';
+  $('#catP').innerHTML=c.programmi.map(p=>`<div class="opt${p.id===c.prog?' act':''}" data-v="${p.id}"><i></i>${mdlEsc(p.nome)}</div>`).join('');
+  $('#catCorpo').hidden=!c.c; if(!c.c){ $('#catMsg').textContent=SCN_I18N.t(`${c.programmi.find(p=>p.id===c.prog).nome} is not on this computer.`)+(lr? '' : ' '+SCN_I18N.t('LightCraft is free and open source: github.com/storytold/lightcraft')); return }
+  if(!c.cataloghi.length&&!CTN) CTN=true; document.querySelectorAll('#catN .opt').forEach(o=>{ o.classList.toggle('act',(o.dataset.v==='1')===CTN) }); $('#catC').hidden=CTN; $('#catNu').hidden=!CTN||lr;
+  $('#catL').innerHTML=c.cataloghi.map(x=>`<option value="${mdlEsc(x.path)}"${x.scelto?' selected':''}>${mdlEsc(x.nome)}</option>`).join('');
+  const s=c.cataloghi.find(x=>x.scelto); $('#catD').classList.toggle('notr',!CTN||!lr); $('#catD').textContent= CTN? (lr? SCN_I18N.t('Lightroom opens: choose File > New Catalog there. The photos go in by themselves as soon as the new catalog is open.') : c.dove) : s? s.path : '';
+  const V=[['scelte','selected',q.scelte],['ultime','latest scans',q.ultime],...(CTN? [] : [['nuove','not there yet',q.nuove]]),['tutte','all',q.tutte]].filter(v=>v[0]!=='scelte'||q.scelte); if(!V.some(v=>v[0]===CTQ)) CTQ='ultime';
+  $('#catQ').innerHTML=V.map(v=>`<div class="opt${v[0]===CTQ?' act':''}" data-v="${v[0]}"><i></i><span>${v[1]}</span><b class="notr" style="font-weight:400">${v[2]}</b></div>`).join('');
+  document.querySelectorAll('#catR .opt').forEach(o=>o.classList.toggle('act',(o.dataset.v==='1')===CTR)); const n=(V.find(v=>v[0]===CTQ)||[])[2]; $('#catFai').disabled=!n; $('#catFai').textContent=n===1? 'ADD 1 PHOTO' : `ADD ${n} PHOTOS`;
+  if(c.attese&&!$('#catMsg').textContent) $('#catMsg').textContent=SCN_I18N.t('Some photos are still waiting for Lightroom to open.') }
+$('#bCat').onclick=()=>{ click(1500,.02); catApri([...SEL]) }; $('#catX').onclick=()=>$('#catm').classList.remove('on');
+$('#catm').addEventListener('click',async e=>{ if(e.target.id==='catm') return $('#catm').classList.remove('on'); const o=e.target.closest('.opt'); if(!o) return; click(1500,.02); const w=o.parentNode.id, v=o.dataset.v; if(w!=='catP'||v!==CT.prog) $('#catMsg').textContent='';
+  if(w==='catP'){ if(v===CT.prog) return; CT.prog=v; CTN=false; return catLoad({cat:null}) } if(w==='catN') CTN=v==='1'; else if(w==='catQ') CTQ=v; else CTR=v==='1'; catPaint() });
+$('#catL').onchange=()=>catLoad();
+const catScegli=async cosa=>{ click(1500,.02); const j=await catApi('scegli',{cosa}); if(!j||!j.ok) return toast('NO ANSWER FROM THE APP'); CT=j; if(cosa==='cat'&&!j.msg&&j.cataloghi.length) CTN=false; catPaint(); if(j.msg) toast(j.msg) };
+$('#catPick').onclick=()=>catScegli('cat'); $('#catDove').onclick=()=>catScegli('dove');
+for(const i of ['#catNome','#catA']) $(i).addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Escape') e.target.blur() });
+$('#catFai').onclick=async()=>{ click(900,.03); $('#catFai').disabled=true; const j=await catApi('manda',{quali:CTQ,nuovo:CTN,cat:$('#catL').value,nome:$('#catNome').value,album:$('#catA').value,retri:CTR}); $('#catFai').disabled=false; toast((j&&j.msg)||'NO ANSWER FROM THE APP'); if(j&&j.ok) $('#catm').classList.remove('on') };
 $('#setX').onclick=()=>$('#setm').classList.remove('on');
 $('#setm').addEventListener('click', e=>{ if(e.target.id==='setm') $('#setm').classList.remove('on') });
 $('#setTema').onclick=()=>{ $('#bTema').click(); setTimeout(()=>{ $('#setTema').textContent=$('#temaL').textContent||'SCN' },60) };
@@ -5340,7 +5430,7 @@ document.addEventListener('keydown',e=>{
   if($('#cmp').classList.contains('on')){ if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.type!=='range') return; if(e.key==='Escape'){ cmpAskOpen()? cmpAskCancel() : closeCmp(); return } if(cmpAskOpen()) return; if(e.key===' '||e.key==='\\'){ e.preventDefault(); if(!e.repeat) $('#cmpFlip').click() } else if(!e.ctrlKey&&!e.metaKey&&'+=-_0'.includes(e.key)){ e.preventDefault(); cmpZoomTo(e.key==='0'? 1 : (RP.z||1)*('+='.includes(e.key)? 1.6 : 1/1.6)) } else if(e.key==='1'||e.key==='2'||e.key==='3'){ e.preventDefault(); cmpModeSet(['before','after','compare'][+e.key-1]) } return }
   if($('#pick').classList.contains('on')){ if(e.key==='Escape') closePick(); if(e.key==='Enter') confirmPick(); return }
   if($('#logm').classList.contains('on')){ if(e.key==='Escape') logChiudi(); return }
-  for(const id of ['readm','setm','foldm2']) if($('#'+id).classList.contains('on')){ if(e.key==='Escape') $('#'+id).classList.remove('on'); return }
+  for(const id of ['readm','setm','foldm2','catm']) if($('#'+id).classList.contains('on')){ if(e.key==='Escape') $('#'+id).classList.remove('on'); return }
   if($('#devm').classList.contains('on')){ if(e.key==='Escape' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) closeDevs(); return }   // (4.99) Esc chiude anche SCANNER
   if($('#repm').classList.contains('on')){ if(e.key==='Escape') closeRep(); return }
   if(modalOpen()) return;                                     // (4.55) laboratorio e altre finestre: niente scansione

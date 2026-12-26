@@ -1,7 +1,13 @@
 SCN - scansione automatica di stampe, negativi e diapositive, con qualsiasi scanner
 (la versione e' scritta nella finestra dell'app; qui sotto le novita', dalla piu' recente. In English: README.txt)
 
-PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
+PRIMA VOLTA CON L'INSTALLER (Windows 10/11 a 64 bit, la strada piu' semplice)
+  Doppio clic su SCN_<versione>_win64_setup.exe e avanti. Non serve essere amministratore. Il programma va in
+  %LOCALAPPDATA%\Programs\SCN, le foto nella tua cartella personale, in SCN (o dove scegli). Si toglie da Impostazioni > App: le
+  foto restano. La versione "light" pesa un decimo e scarica il resto durante l'installazione.
+  Se hai gia' SCN dallo zip: scegli quella cartella nell'installer, e la copia diventa installata con le sue foto e impostazioni.
+
+PRIMA VOLTA CON LO ZIP (pacchetto autonomo per Windows 10/11 a 64 bit)
   1. Scompatta TUTTO lo zip in una cartella a piacere (es. Desktop\SCN). Non serve installare nulla:
      Python e tutti i componenti sono gia' dentro (cartella "python").
   2. Doppio clic su SCN.bat. Se Windows dice "PC protetto da Windows": Ulteriori informazioni -> Esegui comunque.
@@ -10,6 +16,43 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   la prima volta che li scegli. Tutto il resto lavora offline.
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
+
+NOVITA' 5.34 · APRI IN PHOTOSHOP E RITORNO, PSD A LIVELLI, CATALOGHI, SECONDO MONITOR, DIGITAL ICE, COOLSCAN, INSTALLER
+  - APRI IN PHOTOSHOP, O NEL PROGRAMMA CHE VUOI (apri_con.py). Il tasto con la freccia su ogni foto, nella barra delle foto selezionate e
+    nel menu del tasto destro. Il programma si sceglie in SETTINGS > photo program; di serie SCN cerca Photoshop, poi PhotoCraft (il
+    programma libero di ArtCraft), poi gli altri che conosce (Affinity, GIMP, Krita...). QUANDO SALVI LI', LA FOTO CAMBIA ANCHE IN SCN:
+    file, anteprima, copie e copia a 16 bit; il nome e i dati restano quelli di SCN. Vale anche se salvi con SCN chiuso: entra
+    all'avvio dopo. "back to the scan" (tasto destro) rimette la foto com'era. I file aperti stanno in "edited", nell'archivio.
+  - PSD A LIVELLI (psd.py). Prima SCN non scriveva ne' leggeva i PSD. Adesso la foto si apre con la scansione sotto e quello che ha
+    fatto SCN sopra, un livello per cosa (polvere, colori sbiaditi, luce e colore, rumore...): si spegne, si abbassa o si cancella, e
+    la scansione non e' mai toccata. Livelli e curve sono vere regolazioni di Photoshop, coi numeri da cambiare. 16 bit, profilo
+    colore, dpi e dati compresi. Le foto troppo grandi per un PSD (oltre 30000 pixel o 2 GB) escono in TIFF. Per il ritorno serve
+    l'immagine finita dentro il file: in Photoshop, Preferenze > Gestione dei file > Massimizza compatibilita' > Sempre.
+    Provato con prova_photoshop.py e aprendo i PSD con tre lettori diversi; non ancora con Photoshop vero.
+  - CATALOGHI (catalogo.py): "catalog..." in OUTPUT mette le ultime scansioni (o quelle scelte, o tutte, o quelle che ancora non ci sono)
+    in un catalogo di Lightroom Classic o di LightCraft, nuovo o che c'e' gia', con quello che SCN sa: titolo, testo del retro, data,
+    luogo, persone, etichette, autore, diritti. Le foto restano nell'archivio. In Lightroom le aggiunge un piccolo plug-in (cartella
+    "lightroom") che SCN mette al suo posto da solo: nel file del catalogo SCN non scrive mai. Di una foto gia' nel catalogo si riempiono
+    solo i campi vuoti. Un catalogo nuovo di Lightroom si crea da Lightroom (File > Nuovo catalogo) e le foto entrano da sole.
+    Provato con prova_catalogo.py su un Lightroom e un LightCraft finti; non ancora con quelli veri.
+  - SECONDO MONITOR (secondo.py, secondo.html): il tasto "2nd screen" apre una finestra di sole immagini per l'altro schermo, meglio se
+    quello calibrato. A sinistra il vetro completo o tutta la pellicola, a destra la foto scelta, grande, con le modifiche in diretta.
+    Prima/dopo, zone bruciate, pixel veri, fondo grigio neutro; "read this zone sharp" fa rileggere allo scanner solo la parte che si
+    guarda (stampe sul vetro). Provato con prova_secondo.py.
+  - DIGITAL ICE (ice.py): sulla pellicola a colori e sulle diapositive, con uno scanner che da' l'infrarosso, polvere e graffi si tolgono
+    col motore del progetto masterflex di TheTartalex: sotto la polvere leggera torna l'immagine vera, non un riempimento. Non vale per il
+    bianco e nero all'argento e la Kodachrome. Provato con prova_ice.py su pellicole simulate.
+  - CARICATORI NIKON COOLSCAN (caricatore.py), coi driver universali: strisce e rullini interi (SA-21, SA-30) e diapositive (SF-200,
+    SF-210). La pellicola si guarda in fretta tutta, i fotogrammi si cercano dove sono davvero (il passo del motore non e' quello della
+    macchina fotografica) e si scelgono in un foglio di provini. Le diapositive vanno avanti da sole fino all'ultima. Se si inceppa
+    resta quello gia' fatto. "eject" compare solo se lo scanner ha il caricatore. Provato con prova_caricatore.py su uno scanner finto.
+  - CONTAGOCCE SUL BIANCO NEUTRO: si clicca qualcosa che era bianco o grigio e SCN regola temperatura e tinta, sulla pellicola (per
+    tutto il rullino), sulle stampe e sulle foto gia' fatte. Se il punto e' bruciato o troppo scuro lo dice.
+  - BILANCIAMENTO DEI NEGATIVI: bianco, nero e grigio medio insieme, col grigio che pesa meno di prima. La dominante che resta scende
+    in media da 6,2 a 5,8 dE (prova_bilanciamento.py).
+  - INSTALLER PER WINDOWS (strumenti/crea_installer.py): completo e leggero, in cinque lingue, senza permessi di amministratore. Aggiorna
+    una copia installata o una presa dallo zip tenendo foto, impostazioni e modelli; chiede prima di chiudere SCN e poi lo riapre.
+    Togliendolo, quello che SCN ha cambiato in Windows torna com'era. Provato in Wine, non ancora su un Windows vero.
 
 NOVITA' 5.33 · ANIMATION, PRESET DI RITOCCO, RULLINI E LUT, ETICHETTE E DATI NEL LOG, RISOLUZIONE VERA
   - ANIMATION (animazione.py, animout.py, animatte.py): una scheda nuova tra PHOTOS · FILM e DOCUMENTS. Ogni scansione e' un

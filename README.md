@@ -23,6 +23,9 @@ Made by Critical Hit Club · GPL-3.0-or-later · **[Download the latest release]
   - [Cut lab](#cut-lab)
   - [Film: negatives and slides](#film-negatives-and-slides)
   - [Restoration](#restoration)
+  - [Photoshop and other photo programs](#photoshop-and-other-photo-programs)
+  - [Lightroom and LightCraft catalogs](#lightroom-and-lightcraft-catalogs)
+  - [Second monitor](#second-monitor)
   - [Animation](#animation)
   - [Documents and PDF](#documents-and-pdf)
   - [Reading (text recognition)](#reading-text-recognition)
@@ -67,12 +70,18 @@ Go to **[Releases](../../releases/latest)** and download the zip for your system
 
 | File | System | Size |
 |---|---|---|
-| `SCN_5.33_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
-| `SCN_5.33_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
-| `SCN_5.33_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
+| `SCN_5.34_win64_setup.exe` | Windows 10 / 11, 64-bit: installer, everything inside | ~200 MB |
+| `SCN_5.34_win64_light_setup.exe` | Windows 10 / 11, 64-bit: small installer, downloads the rest | ~25 MB |
+| `SCN_5.34_win64.zip` | Windows 10 / 11, 64-bit: portable, nothing to install | ~250 MB |
+| `SCN_5.34_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
+| `SCN_5.34_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
 | `SCN_sorgenti_SANE_1.4.0.zip` | Source code of the SANE drivers shipped in the Windows package (GPL) | ~300 MB |
 
 ### Windows
+
+**Installer.** Double-click `SCN_5.34_win64_setup.exe` and follow it (if Windows shows *"Windows protected your PC"*: **More info → Run anyway**; SCN is not code-signed yet). It needs no administrator rights: the program goes to `%LOCALAPPDATA%\Programs\SCN`, your photos to `SCN` in your home folder or where you choose. The *light* installer uses a copy of the Python on your PC, or downloads one, and gets the libraries from PyPI at fixed versions and hashes. Already using SCN from the zip? Choose that folder: photos, settings and models stay. To remove SCN: **Settings → Apps**; your photos are never deleted.
+
+**Zip.**
 
 1. Unzip the **whole** archive into a folder you can write to (for example `Desktop\SCN`). Do not run it from inside the zip.
 2. Double-click **SCN** (the red icon, `SCN.exe`). If Windows shows *"Windows protected your PC"*: **More info → Run anyway** (SCN is not code-signed yet).
@@ -92,7 +101,7 @@ The app bundles its own Python runtimes for arm64 and x86-64 and downloads nothi
 ### Linux
 
 ```sh
-unzip SCN_5.33_linux.zip && cd SCN
+unzip SCN_5.34_linux.zip && cd SCN
 sh SCN.sh
 ```
 
@@ -191,8 +200,10 @@ Film is handled by `film.py` and scanned through the scanner's transparency unit
 - **Colour negatives — density inversion.** The orange mask is measured on the film base (the clear rebate between frames), then each channel is converted to density and normalised with **roll statistics**: black and white points per channel measured across all the good frames of the roll, so every frame of a roll shares the same colour. Frames that are under- or over-exposed, fogged or flat do not vote on the roll's light and colour; a frame much warmer than the rest (tungsten light) is corrected more. Tone can be set **per frame** or for the **whole roll**.
 - **Black and white negatives and slides** are handled separately (b/w keeps its neutral tone; slides are not inverted).
 - **Image controls**: exposure (−2…+2 stops), contrast, temp, tint (green ↔ magenta), sharpen. Double-click resets.
+- **Neutral white eyedropper**: click something that was white or grey, and temp and tint follow for the whole roll. The same dropper is in the edit window, for prints and finished photos.
 - **Depth and passes**: 24-bit or 48-bit (16 bits per channel) scans; 1 or 2 passes (aligned and averaged: less noise in dense shadows, useful for slides and very dark negatives).
-- **Dust cleaning with infrared** where the scanner has an IR channel: the IR image is aligned to the red channel, defects are rebuilt from their surroundings and grain is put back over the repair. IR is never used on silver black-and-white film (it is opaque to IR).
+- **Dust cleaning with infrared** (`ice.py`) where the scanner has an IR channel, on colour film and slides: SCN works out how much light each speck stopped and gives it back, so the real picture returns under light dust and scratches; only where dust is opaque is the gap rebuilt from its surroundings, with the grain. Not used on silver black-and-white film and Kodachrome, which are opaque to IR.
+- **Film scanners with a feeder** (`caricatore.py`), Nikon Coolscan through the universal drivers: strips and whole rolls (SA-21, SA-30) are looked at quickly, the frames are found where they really are on the film, and you choose them on a contact sheet; slides (SF-200, SF-210) go on by themselves to the last one. **eject** appears only if the scanner has a feeder. Tested on a simulated scanner so far.
 - **Output**: a 16-bit TIFF and a JPEG per frame, plus, optionally, the **raw negative** (linear, uninverted) for your own conversion.
 - **Continue a roll**: a new holder can be added to the roll of the previous one, so its statistics keep growing.
 - **Epson lid light without Epson Scan**: on scanners whose full driver exists only as 32-bit TWAIN (e.g. Perfection V600), a small 32-bit helper (`twain_bridge.py`) switches on the transparency unit and scans the film zones directly.
@@ -222,6 +233,20 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 - **Zoom** with the wheel or a trackpad pinch, move by dragging or with two fingers, double-click for real pixels: before and after are shown at full resolution.
 
 ![Zoom to the real pixels in the before / after panel](docs/img/zoom.gif)
+
+### Photoshop and other photo programs
+
+- **Open in…** (`apri_con.py`): the arrow on each photo, on the selection bar and in the right-click menu opens photos in the program you choose in **SETTINGS → photo program**. By default SCN looks for Photoshop, then PhotoCraft, then the others it knows (Affinity, GIMP, Krita…). Windows, macOS and Linux.
+- **Save there, and the photo changes here too**: file, thumbnail, copies and 16-bit master; name and data stay SCN's. It also works for what you saved while SCN was closed. **back to the scan** undoes it.
+- **Layered PSD** (`psd.py`): the scan is the bottom layer and what SCN did sits above it, one layer for each step, so you can change, hide or delete it. Levels and curves are real adjustment layers. 16-bit, with colour profile, dpi and metadata. Photoshop must save the finished image too: *Preferences → File Handling → Maximize PSD Compatibility → Always*.
+
+### Lightroom and LightCraft catalogs
+
+**catalog…** in Output (`catalogo.py`) puts the latest scans, the selected ones or all of them in a Lightroom Classic catalog or a [LightCraft](https://github.com/storytold/lightcraft) library, new or existing, with what SCN knows: title, writing on the back, date, place, people, labels, author, rights. Photos stay in SCN's archive. SCN never writes in a `.lrcat`: Lightroom adds the photos itself, through a small plug-in SCN installs (`lightroom/SCN.lrplugin`). For photos already in the catalog only empty fields are filled. Lightroom has no way to make a new catalog from outside: use *File → New Catalog*, and the photos go in by themselves.
+
+### Second monitor
+
+**2nd screen** (`secondo.py`) opens a window with only the pictures, for a calibrated monitor: the whole glass or film on one side, the chosen photo on the other, large, with your changes live. Before / after, clipping, real pixels, neutral grey background, and *read this zone sharp* to have the scanner read again just the part you are looking at (prints on the glass).
 
 ### Animation
 
@@ -325,13 +350,14 @@ SCANS/
   documents/    document pages
   animations/   one folder per animation: its frames, cut-outs and settings (appears when used)
   inbox/        files from other programs, cameras, phones
+  edited/       what you open in Photoshop or another program (appears when used)
   export/       copies exported as TIFF / JPEG and PDFs (appears when used)
   log.csv       one line per scan
   catalog.csv   what is written on the photos (and catalog_backs.csv for the backs)
   .scn/         thumbnails, faces and names, cut settings, unrestored copies — keep it with the archive
 ```
 
-- Windows and Linux: `SCANS` is next to the program. macOS: in the folder chosen on first start. The archive folder can be moved from **FOLDER ▾ → settings → archive → CHOOSE FOLDER**.
+- Windows and Linux: `SCANS` is next to the program; with the Windows installer, in `SCN` in your home folder or where you chose. macOS: in the folder chosen on first start. The archive folder can be moved from **FOLDER ▾ → settings → archive → CHOOSE FOLDER**.
 - `log.txt` (program folder) is the technical log.
 
 ---
@@ -344,6 +370,7 @@ Your photos, scans, faces and text are **never uploaded**. SCN works offline and
 - **Linux** (and Mac when SCN.sh is run by hand), first start: Python 3.13 from python-build-standalone (~25 MB) if needed, and numpy, opencv-python-headless, Pillow, onnxruntime from PyPI (optional pyusb, rawpy).
 - **Photo orientation model** (~100 MB, OpenCV Zoo on GitHub): inside the Windows and Mac packages; downloaded in the background on Linux.
 - **Reading** engine (rapidocr, onnxruntime) from PyPI if missing; **optional readers**: llama.cpp from GitHub and the chosen model from Hugging Face (1–7 GB), only when you choose one.
+- **Light Windows installer**: Python from python-build-standalone if your PC has no suitable one, and the libraries from PyPI, once, while installing.
 - **People**, first use: two face models (~39 MB) from Hugging Face.
 - **Windows**: the 32-bit Python and pytwain for the TWAIN helper, and the SANE drivers from the MSYS2 mirror, only if their folders are missing.
 - **Clean with AI** (noise): the SCUNet model (77 MB) from Hugging Face, only when you press *download the model*.
@@ -417,6 +444,7 @@ Then open `http://127.0.0.1:8765/` if the browser does not open by itself. On Li
 | `SCN.bat`, `SCN.sh`, `SCN.command` | start SCN on Windows, Linux and macOS from source |
 | `DIAGNOSI.bat` | Windows check-up, for when SCN does not open |
 | `lingue/`, `temi/` | translations and looks |
+| `lightroom/` | the Lightroom Classic plug-in |
 | `mac/` | what the macOS app is made of |
 | `strumenti/` | package builder and tests |
 | `docs/` | text manuals shipped in the packages; the pictures of this page (`docs/img`) |
@@ -434,6 +462,14 @@ python3 strumenti/crea_pacchetto.py --riusa <previous win zip> --tempo 140   # W
 python3 strumenti/crea_pacchetto.py --mac --riusa <previous mac app zip>     # macOS zip (signed SCN.app inside "Install SCN")
 ```
 
+The two Windows installers are made from the Windows zip, with [NSIS](https://nsis.sourceforge.io) (also on Linux: `apt install nsis`):
+
+```sh
+python3 strumenti/crea_installer.py SCN_5.34_win64.zip
+```
+
+If the libraries in the package change, run `strumenti/librerie_windows.py` first: it rewrites the list of versions and hashes of the light installer.
+
 Packages never contain the builder's archive, logs or personal corrections. `strumenti/prepara_mac_runtime.py` prepares the embedded Python runtimes for the Mac app.
 
 ---
@@ -442,7 +478,8 @@ Packages never contain the builder's archive, logs or personal corrections. `str
 
 SCN tells you when a new release is out (see [Privacy and network](#privacy-and-network)). From 5.32 on, press **UPDATE** in the notice: SCN downloads the new version, checks it, closes and opens again; if the new version does not start, the one you had comes back. Your archive is not touched. Updating by hand:
 
-- **Windows / Linux**: close SCN, unzip the new version **over the old one** and replace the files when asked. Your `SCANS` folder is not in the zip and is never touched.
+- **Windows, installed with the installer**: run the new installer; it asks before closing SCN and keeps photos, settings and models.
+- **Windows / Linux, from the zip**: close SCN, unzip the new version **over the old one** and replace the files when asked. Your `SCANS` folder is not in the zip and is never touched.
 - **macOS**: run the new **Install SCN**; it replaces the app in Applications. Your archive stays in the folder you chose.
 
 ---

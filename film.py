@@ -620,7 +620,7 @@ def classify(strip_w_mm):
 
 def guess_kind(strips):
     allp = np.concatenate([s[::4, ::4].reshape(-1, 3) for s in strips])
-    bright = allp[allp.max(1) > np.percentile(allp.max(1), 90)]
+    bright = allp[allp.max(1) >= np.percentile(allp.max(1), 90)]          # (5.34) >=: con la base satura (tutta uguale) non restava niente
     r, g, b = np.median(bright, 0) + 1e-6
     if r / b > 2.0 and r / g > 1.25: return 'colore'           # base arancione
     lum = allp.max(1)
@@ -659,7 +659,7 @@ def roll_stats(frames_lin, kind, base):
         mid = (n_all.mean(1) > 0.25) & (n_all.mean(1) < 0.75)
         off = np.zeros(3)
         if mid.sum() > 1000 and kind != 'bn':
-            mch = n_all[mid].mean(0); off = (mch.mean() - mch) * 0.6
+            mch = n_all[mid].mean(0); off = (mch.mean() - mch) * MEDI_W
         return lo, span, off
     lo, span, off = misura(keep)
     # (4.62) luce al tungsteno: una foto normale molto piu' calda delle altre del rullino (rosso contro blu) e' una
@@ -684,6 +684,9 @@ def roll_stats(frames_lin, kind, base):
     return st
 
 
+# (5.34) il colore del rullino lo decidono nero e bianco di ogni canale; il grigio medio solo per un terzo. Con 0,6 un prato, un muro o
+# un cielo grandi spostavano tutte le foto: strumenti/prova_bilanciamento.py, 64 rullini simulati, la dominante sui grigi cala da 6,2 a 5,7 dE.
+MEDI_W = 0.3
 # (4.62) le classi del rullino e la luce al tungsteno: idea e soglie da filmscan di TheTartalex
 # (github.com/TheTartalex/gretag_masterflex, MIT), a sua volta ripresa dal Digital EyeTech dei minilab Kodak.
 # Le loro soglie (0,15 e 0,30 D su un C-41 con circa 1,1 D di escursione) qui sono in frazioni dell'escursione.
@@ -818,6 +821,16 @@ def convert_frame(f, st, exposure=True, exp_stops=0.0, contrast=1.0, m=None, tem
         n = n + np.array([0.0, -0.030 * tint, 0.0], np.float32)
     lin = np.power(10.0, (n - 1.0) * 2.4)               # 'carta' di circa 8 stop
     return _srgb(_tone(lin, exp_stops))
+
+
+def neutro_qui(f, st, exp=1.0, auto=None):
+    """(5.34) CONTAGOCCE: il punto f (lineare 0..1, RGB) di un fotogramma doveva essere grigio -> (temp, tint) dei cursori, senza limiti"""
+    f = np.asarray(f, np.float32).reshape(1, 1, 3)
+    if st['kind'] == 'diapo':
+        x = np.clip((f - st['black']) * st['wb'] / np.clip(st['white'] - st['black'], 1e-6, None), 1e-4, None).ravel() ** exp
+        t = (x[2] - x[0]) / (x[2] + x[0]) / 0.12; tt = float(np.clip(t, -1, 1)); return float(t), float((1 - (x[0] * (1 + .12 * tt) + x[2] * (1 - .12 * tt)) / 2 / x[1]) / 0.10)
+    n = ((_density(f, st['base'], st['kind']) - st['lo']) / st['span'] + st['off']).ravel() * (auto[0] if auto else 1.0) * exp
+    return float((n[2] - n[0]) / 0.07), float((n[1] - (n[0] + n[2]) / 2) / 0.030)
 
 
 def _inner(f, k=0.04):
@@ -1371,6 +1384,59 @@ def _add_grain(out, orig, zone, dpi, amount=IR_GRAIN, skip=None):
     return out
 
 
+def _riempi(out, strong, r):
+    """i difetti opachi (strong) rifatti dai bordi, uno per uno, dentro out"""
+    H, W = strong.shape; n, lab, stats, _ = cv2.connectedComponentsWithStats(strong, 8); pad = 6 * r + 6
+    for j in range(1, n):
+        x, y, w, h = stats[j, :4]
+        x0, y0, x1, y1 = max(0, x - pad), max(0, y - pad), min(W, x + w + pad), min(H, y + h + pad)
+        m = (lab[y0:y1, x0:x1] == j).astype(np.uint8)
+        for c in range(3):                                       # (OpenCV ricostruisce bene a 16 bit, non in virgola mobile)
+            ch = (np.clip(out[y0:y1, x0:x1, c], 0, 1) * 65535 + 0.5).astype(np.uint16)
+            out[y0:y1, x0:x1, c] = cv2.inpaint(ch, m, 3, cv2.INPAINT_TELEA).astype(np.float32) / 65535
+
+
+# (5.34) con l'infrarosso meno nitido del rosso (sotto questo rapporto) la polvere leggera la toglie meglio il motore Digital ICE di
+# ice.py, che pesa ogni punto con quello che ha attorno; con l'infrarosso nitido vince la divisione punto per punto qui sotto.
+# Misurato in strumenti/prova_ice.py (errore in densita'): 0,039 contro 0,049 con l'infrarosso sfocato, 0,036 contro 0,030 con quello nitido.
+IR_NITIDO = 0.60
+
+
+def _ir_nitidezza(t, i):
+    """quanto e' nitida la polvere nell'infrarosso rispetto al rosso (1 = uguale); None se di polvere ce n'e' troppo poca per dirlo"""
+    H, W = i.shape; hh, hw = min(H, 3000) // 2, min(W, 3000) // 2; z = (slice(H // 2 - hh, H // 2 + hh), slice(W // 2 - hw, W // 2 + hw))
+    d = lambda a: -np.log10(np.clip(a[z], 1e-5, 1)).astype(np.float32); hp = lambda a, s: a - cv2.GaussianBlur(a, (0, 0), s); di, dr = d(i), d(t[..., 0])
+    m = cv2.dilate((hp(di, 8) > 0.05).astype(np.uint8), np.ones((3, 3), np.uint8)); fuori = cv2.dilate(m, np.ones((9, 9), np.uint8)) == 0; m = m > 0
+    if m.sum() < 400 or fuori.sum() < 400: return None
+    q = []
+    for a in (di, dr):
+        e = [float(np.var(hp(a, s)[m]) - np.var(hp(a, s)[fuori])) for s in (1.0, 4.0)]
+        if min(e) <= 0: return None
+        q.append(e[0] / e[1])
+    return (q[0] / q[1]) ** 0.5
+
+
+def _ice(t, i, dpi, info):
+    """(5.34) il motore Digital ICE per la polvere leggera, i bordi con la grana per quella opaca -> t pulito"""
+    import ice
+    out, perso = ice.pulisci(t, i, dpi, info); r = max(1, int(round(dpi / 2400)))
+    strong = cv2.dilate((perso > 0.3).astype(np.uint8), np.ones((2 * r + 3, 2 * r + 3), np.uint8))
+    if strong.any():
+        _riempi(out, strong, r)
+        if strong.mean() < 0.05: out = _add_grain(out, t, strong > 0, dpi, skip=cv2.dilate((perso > 0.03).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    return out
+
+
+def _finestra(i):
+    """(5.34) il telaietto (o il bordo dell'adattatore) e' opaco all'infrarosso come la polvere, ma e' grande e sta attorno: -> (y0, y1, x0, x1)
+    di quello che c'e' dentro. Senza, i suoi punti falsavano la misura del ciano e le zone scure della foto uscivano rifatte"""
+    H, W = i.shape; b = i[::4, ::4] < 0.12 * np.percentile(i[::4, ::4], 90); lati = []
+    for v, n in ((b.mean(1), H), (b.mean(0), W)):
+        d = np.flatnonzero(v < 0.5); lati += [int(d[0]) * 4, min(n, int(d[-1]) * 4 + 4)] if len(d) and (d[-1] - d[0]) * 4 > n * 0.4 else [0, n]
+    y0, y1, x0, x1 = lati; m = max(2, int(0.004 * max(H, W)))          # tagliato storto di qualche decimo: un filo piu' dentro
+    return y0 + m * (y0 > 0), y1 - m * (y1 < H), x0 + m * (x0 > 0), x1 - m * (x1 < W)
+
+
 def ir_clean(patch, ir, mx, imx, dpi, kind='colore', strength=1.0, info=None):
     """patch: scansione grezza RGB (trasmissione), ir: canale infrarosso della STESSA passata (stessa griglia).
     I coloranti della pellicola sono quasi trasparenti all'infrarosso, polvere e graffi no: dove l'IR cala c'e' un difetto.
@@ -1380,6 +1446,9 @@ def ir_clean(patch, ir, mx, imx, dpi, kind='colore', strength=1.0, info=None):
     i = (ir[..., 0] if ir.ndim == 3 else ir).astype(np.float32) / imx
     if i.shape != t.shape[:2]:
         i = cv2.resize(i, (t.shape[1], t.shape[0]), interpolation=cv2.INTER_LINEAR)
+    y0, y1, x0, x1 = _finestra(i)
+    if (y1 - y0, x1 - x0) != i.shape:                      # (5.34) si lavora solo dentro il telaietto
+        out = patch.copy(); out[y0:y1, x0:x1] = ir_clean(patch[y0:y1, x0:x1], i[y0:y1, x0:x1] * np.float32(imx), mx, imx, dpi, kind, strength, info); return out
     H, W = i.shape                                         # (4.62) dopo il ridimensionamento (prima: misure dell'IR originale)
     # 0) (4.62) l'infrarosso sovrapposto al rosso: spostato anche di un pixel, ogni granello diventa un alone a meta'
     sdx, sdy, sresp = _ir_shift(t[..., 0], i)
@@ -1392,13 +1461,25 @@ def ir_clean(patch, ir, mx, imx, dpi, kind='colore', strength=1.0, info=None):
     Dr = np.log10(1.0 / np.clip(t[..., 0], 1e-5, None))
     s = (slice(None, None, 5), slice(None, None, 5))
     x, y = Dr[s].ravel(), Di_raw[s].ravel()
-    a_, b_ = 0.0, float(np.median(y)); keep = np.ones_like(x, bool)
+    a_, b_ = 0.0, float(np.median(y)); keep = y < b_ + 1.0              # (5.34) niente punti opachi: nessun colorante arriva a tanto
     for _ in range(4):
         if keep.sum() < 100: break
         A = np.vstack([x[keep], np.ones(keep.sum())]).T
         a_, b_ = np.linalg.lstsq(A, y[keep], rcond=None)[0]
         res = y - (a_ * x + b_)
         keep = res < np.percentile(res, 85)                # i difetti alzano la densita' IR: li lascio fuori
+    if a_ > 0.5 and keep.sum() > 100 and np.corrcoef(x[keep], y[keep])[0, 1] > 0.9:       # (5.34) nessun colorante copre tanto: e' argento
+        if info is not None: info.update(ir_no=True, diafonia_ciano=round(float(a_), 3))
+        return patch
+    nit = _ir_nitidezza(t, i)
+    if nit is not None and nit < IR_NITIDO:
+        d_ = {}
+        try:
+            out = _ice(t, i, dpi, d_)
+            if info is not None: info.update(d_, ir_nitidezza=round(nit, 2), ir_spostato=[round(sdx, 2), round(sdy, 2)], ir_risposta=round(sresp, 3))
+            return (np.clip(out, 0, 1) * mx + 0.5).astype(patch.dtype)
+        except (ValueError, cv2.error) as e:
+            if info is not None: info['ice_no'] = str(e)
     a = float(min(max(a_, 0.0), 0.6))
     e = Di_raw - (a * Dr + b_)
     # 2) deriva lenta (luce non uniforme, base): riferimento locale = il livello basso dei dintorni (~1,5 mm)
@@ -1413,21 +1494,16 @@ def ir_clean(patch, ir, mx, imx, dpi, kind='colore', strength=1.0, info=None):
     r = max(1, int(round(dpi / 2400)))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))          # niente puntini di rumore
     mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    if mask.mean() > 0.15:                                       # (5.34) non e' polvere: e' la foto (argento, Kodachrome). Non si tocca
+        if info is not None: info.update(ir_no=True, difetti_pct=round(float(mask.mean()) * 100, 1))
+        return patch
     out = t.copy()
     mild = (mask > 0) & (d < 0.3)
     if mild.any(): out[mild] = t[mild] * np.power(10.0, d[mild])[:, None]                # luce restituita
     strong = ((d >= 0.3) & (mask > 0)).astype(np.uint8)
     if strong.any():
         strong = cv2.dilate(strong, np.ones((2 * r + 3, 2 * r + 3), np.uint8))
-        n, lab, stats, _ = cv2.connectedComponentsWithStats(strong, 8)
-        pad = 6 * r + 6
-        for j in range(1, n):
-            x, y, w, h = stats[j, :4]
-            x0, y0, x1, y1 = max(0, x - pad), max(0, y - pad), min(W, x + w + pad), min(H, y + h + pad)
-            m = (lab[y0:y1, x0:x1] == j).astype(np.uint8)
-            for c in range(3):                                   # (OpenCV ricostruisce bene a 16 bit, non in virgola mobile)
-                ch = (np.clip(out[y0:y1, x0:x1, c], 0, 1) * 65535 + 0.5).astype(np.uint16)
-                out[y0:y1, x0:x1, c] = cv2.inpaint(ch, m, 3, cv2.INPAINT_TELEA).astype(np.float32) / 65535
+        _riempi(out, strong, r)
         if strong.mean() < 0.05:                                 # (4.62) la grana attorno, rimessa nelle zone ricostruite
             out = _add_grain(out, t, strong > 0, dpi, skip=mask > 0)
     if info is not None:
