@@ -11,7 +11,7 @@
 L'indirizzo finto lo mette solo questo file, da codice (aggiorna._PROVA): in SCN non c'e' nessuna impostazione che lo cambi."""
 import os, re, sys, json, time, random, shutil, socket, hashlib, tarfile, tempfile, threading, subprocess, zipfile, http.server, urllib.request
 
-PROG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG   # (5.34)
 sys.path.insert(0, PROG)
 import aggiorna
 
@@ -246,6 +246,8 @@ def cattive(tmp, gh):
             ('zip senza core.py', {'togli': ['programma/core.py']}, None), ('versione che non si carica', {'guasto': 'import'}, None)]
     s = Finto(tmp, gh); g = os.path.join(s.r, 'programma'); vecchio = aggiorna.HERE, aggiorna._PROVA
     aggiorna.HERE, aggiorna._PROVA = g, gh.url; p = aggiorna.posto(g)
+    os.makedirs(os.path.join(s.r, 'strumenti')); dice('i sorgenti scaricati come zip (strumenti accanto a programma, senza .git) non si aggiornano da soli', aggiorna.posto(g) is None)      # (5.34)
+    os.rmdir(os.path.join(s.r, 'strumenti')); dice('un pacchetto vero si\'', bool(p) and aggiorna.posto(g) == p)
     try:
         for nome, kw, cambia in casi + [('piu\' byte del dichiarato', {}, 'lungo'), ('scaricamento a meta\'', {}, 'corto'), ('prerelease', {}, 'pre'), ('versione piu\' vecchia', {}, 'vecchia'), ('il numero non e\' quello dichiarato', {}, 'altra')]:
             nuova(tmp, gh, **kw)

@@ -8,7 +8,7 @@ Python: python-build-standalone (lo stesso di uv), versione e impronta fisse. Li
 prese da pip gia' compilate per macOS 14 (le installa pip con --platform: funziona anche da Windows o da Linux).
 
 (5.32) macOS 13 (Ventura): numpy, OpenCV (Intel) e onnxruntime (Apple Silicon) di sopra vogliono macOS 14. Per il 13 si
-aggiungono SOLO quelle in versione adatta in  _build/mac_runtime/ventura-arm64  e  ventura-x86_64: mac/avvio.sh le mette
+aggiungono SOLO quelle in versione adatta in  _build/mac_runtime/ventura-arm64  e  ventura-x86_64: strumenti/mac/avvio.sh le mette
 davanti quando il Mac ha macOS 13. Da macOS 14 in su l'app usa esattamente le librerie di prima.
       python strumenti/prepara_mac_runtime.py --ventura     solo queste (il resto si riusa dallo zip di prima)
 
@@ -16,8 +16,8 @@ Uso:  python strumenti/prepara_mac_runtime.py      (poi: python strumenti/crea_p
 """
 import hashlib, io, os, shutil, struct, subprocess, sys, tarfile, tempfile, urllib.request
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.environ.get('SCN_MAC_RT') or os.path.join(HERE, '_build', 'mac_runtime')   # non in _pacchetto: li' solo gli zip
+from dove import RADICE
+OUT = os.environ.get('SCN_MAC_RT') or os.path.join(RADICE, '_build', 'mac_runtime')   # non in _pacchetto: li' solo gli zip
 TAG, VER = '20261026', '3.13.18'
 PBS = {   # install_only_stripped: senza simboli di debug (meta' peso)
     'arm64':  ('aarch64-apple-darwin', '8392b6ea51d94391befb2c31ebe75463f045d0b69dfcf5e1bb3234e1f5fa3405', 'macosx_14_0_arm64'),

@@ -5,7 +5,7 @@ passata dicendolo al driver, che uno scanner che non risponde si chiude lo stess
 
   python strumenti/prova_stop.py        esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, queue, time, threading, io, http.server, stat
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TMP = tempfile.mkdtemp(prefix='scn_stop_')
+from dove import PROG as ROOT; TMP = tempfile.mkdtemp(prefix='scn_stop_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
 os.environ['NO_PROXY'] = os.environ['no_proxy'] = '127.0.0.1'

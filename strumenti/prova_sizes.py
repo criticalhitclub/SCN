@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from dove import PROG   # (5.34)
+
 from PIL import Image
 
 
@@ -16,7 +18,7 @@ def setUpModule():
     global core
     tmp = tempfile.TemporaryDirectory()
     unittest.addModuleCleanup(tmp.cleanup)
-    for f in Path(__file__).resolve().parents[1].glob('*.py'):
+    for f in Path(PROG).glob('*.py'):
         shutil.copy(f, tmp.name)
     sys.path.insert(0, tmp.name)
     import core

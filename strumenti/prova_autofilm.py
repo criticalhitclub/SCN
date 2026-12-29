@@ -6,7 +6,7 @@ scanner, e che V600 e V850 vanno come prima.
 
   python strumenti/prova_autofilm.py        esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, queue, time, json, subprocess
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TMP = tempfile.mkdtemp(prefix='scn_autofilm_')
+from dove import PROG as ROOT; TMP = tempfile.mkdtemp(prefix='scn_autofilm_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
 os.environ.update(WINDIR=os.path.join(TMP, 'win'), SCN_FINTO=os.path.join(TMP, 'finto.json'), PYTHONDONTWRITEBYTECODE='1')

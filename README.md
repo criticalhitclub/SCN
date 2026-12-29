@@ -67,9 +67,9 @@ Go to **[Releases](../../releases/latest)** and download the zip for your system
 
 | File | System | Size |
 |---|---|---|
-| `SCN_5.33_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
-| `SCN_5.33_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
-| `SCN_5.33_linux.zip` | Linux | ~2 MB (downloads its runtime on first start) |
+| `SCN_5.34_win64.zip` | Windows 10 / 11, 64-bit | ~250 MB |
+| `SCN_5.34_mac.zip` | macOS 13.4 (Ventura) or newer, Apple Silicon and Intel | ~470 MB |
+| `SCN_5.34_linux.zip` | Linux | ~4 MB (downloads its runtime on first start) |
 | `SCN_sorgenti_SANE_1.4.0.zip` | Source code of the SANE drivers shipped in the Windows package (GPL) | ~300 MB |
 
 ### Windows
@@ -92,7 +92,7 @@ The app bundles its own Python runtimes for arm64 and x86-64 and downloads nothi
 ### Linux
 
 ```sh
-unzip SCN_5.33_linux.zip && cd SCN
+unzip SCN_5.34_linux.zip && cd SCN
 sh SCN.sh
 ```
 
@@ -157,6 +157,7 @@ The cutting engine (`engine.py`, ~8,700 lines) works on the uncut scan and is de
   - *straight* rectangles, *white border* prints (keeps the border), *deckled* edges (keeps every tooth), *follow edge* for any irregular outline, *polygon* for cut-down prints, *instant* (Polaroid, Instax and peel-apart frames), *card mount* (cabinet cards, CDVs), *torn pieces* (each fragment kept), *oval* (round and oval prints), *rounded* (four equal round corners), and *by hand*.
   - Round and oval prints are cut on their real shape; PNG files keep transparency outside the paper.
 - **INSTANT** (in *cut*): turn it on for instant photos. SCN knows 13 formats — Polaroid 600 / SX-70 / i-Type, Round Frame, Go, Spectra, 500; Instax Mini, Square, Wide; peel-apart 100, 80 and 4×5; roll 20 / 30; Kodak Instant and Fotorama —, looks for their exact paper sizes on the glass and keeps the whole frame, even when it is as white as the lid. Other photos on the same glass are cut as usual. Leave a little space between the prints.
+- **WHOLE** (in *cut*): for a sheet as big as the glass. Everything on the glass is saved as one picture, straightened, with nothing cut away. The angle is measured on the edges of the paper or on the lines printed on it; if neither is clear enough the scan is saved as it is, and SCN says so. The picture gets a little larger so that nothing is lost, and the thin triangles at its corners are filled with one flat colour measured on that scan. Tried on real prints, cards and clippings; not yet on a typed page that fills an A4 scanner.
 - **Never worse than the scan.** The engine is tuned to keep paper rather than lose it: when the paper is as white as the scanner lid, SCN prefers a safe margin to eating into the border.
 - **Depth and passes** for prints: 24-bit or 48-bit, and 1, 2 or 4 passes (the scanner reads the photo several times and SCN averages them: smoother shadows and skies).
 - **Parallel cutting.** `cutworker.py` runs the cutter in as many separate processes as the machine allows, so the photos of one pass are cut at the same time. The protocol is length-prefixed pickle messages over stdin/stdout.
@@ -191,6 +192,7 @@ Film is handled by `film.py` and scanned through the scanner's transparency unit
 - **Colour negatives — density inversion.** The orange mask is measured on the film base (the clear rebate between frames), then each channel is converted to density and normalised with **roll statistics**: black and white points per channel measured across all the good frames of the roll, so every frame of a roll shares the same colour. Frames that are under- or over-exposed, fogged or flat do not vote on the roll's light and colour; a frame much warmer than the rest (tungsten light) is corrected more. Tone can be set **per frame** or for the **whole roll**.
 - **Black and white negatives and slides** are handled separately (b/w keeps its neutral tone; slides are not inverted).
 - **Image controls**: exposure (−2…+2 stops), contrast, temp, tint (green ↔ magenta), sharpen. Double-click resets.
+- **Neutral white eyedropper**: click something that was white or grey, and temp and tint follow for the whole roll. The same dropper is in the edit window, for prints and finished photos. It never throws the rest of the picture to the opposite colour: on an old print, where the paper is more yellowed than the image, it goes only as far as shadows and mid-tones allow, and says so.
 - **Depth and passes**: 24-bit or 48-bit (16 bits per channel) scans; 1 or 2 passes (aligned and averaged: less noise in dense shadows, useful for slides and very dark negatives).
 - **Dust cleaning with infrared** where the scanner has an IR channel: the IR image is aligned to the red channel, defects are rebuilt from their surroundings and grain is put back over the repair. IR is never used on silver black-and-white film (it is opaque to IR).
 - **Output**: a 16-bit TIFF and a JPEG per frame, plus, optionally, the **raw negative** (linear, uninverted) for your own conversion.
@@ -218,6 +220,8 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 
 ![One photo in the colours of 66 films](docs/img/film-looks.png)
 
+- **Panels in their own window** (`pannelli.py`): take EDIT, the cut lab, the cut-out editor of ANIMATION, LOG, PEOPLE, SCANNER, FOLDER, SETTINGS or READING by the title bar and drag it out of SCN, or press the small button next to the ×. It becomes a real window that you can put on another screen, and SCN remembers where it was. While it is open, the photos you open in SCN go there, and what you save there shows in SCN at once. The same button puts the panel back inside. Up to three at a time. Closing SCN closes them too, and asks first if something is not saved.
+- **Straighten**, in the same panel right under *preset*: move the slider (−10° to +10°), type the degrees, nudge by 0.1°, or press **level** and draw a line along something that must be straight (the horizon, a wall, an edge of the print). A grid over the photo helps the eye. With **apply**, SCN cuts the photo again from the raw scan at that angle and redoes your edits on it, so turning never costs sharpness; going back to an angle it already had, with the same edits, gives back exactly that file. Also in the right-click menu of a photo (*straighten*). It needs the raw scan of that photo: it is off for film frames, for files that arrived already cut, and for scans made with CUT off or CUT > WHOLE.
 - **More tools in the same panel** (`esperto.py`), on every photo and film frame: levels with the histogram, curves per channel, black / grey / white droppers, noise, sharpness, printing dots, red eyes, paper and ink; film balance after the scan on film frames.
 - **Zoom** with the wheel or a trackpad pinch, move by dragging or with two fingers, double-click for real pixels: before and after are shown at full resolution.
 
@@ -228,10 +232,14 @@ Optional, per print (`restore.py`). Always applied to a **copy**: the scanned or
 The ANIMATION tab turns the scanner into an animation stand (`animazione.py`, `animout.py`, `animatte.py`): every scan is a frame.
 
 - **Frames** come from the scanner (**PREVIEW** shows the glass, **SCAN FRAME** scans the field you placed on it, **RESCAN** replaces the frame you are on), from the inbox folder, from files dropped on the stage (a GIF, APNG or WebP brings all its frames and their timing) and from photos already in the archive (*animate…*). The scans are never touched, and every change can be undone.
-- **Cut-out.** One menu for the whole animation: *Off*, *Objects* (anything on the glass: toys, leaves, hands, cut paper; cut out of the scanner lid) or a print shape (*Straight*, *White border*, *Deckled*, *Rounded*, *Oval*, *Polygon*, *Follow edge*) applied to every print in the frame, each left where it lies. A print the chosen shape does not suit stays cut as an object, and the frame is marked. **Edit cut-out** opens one frame with a brush to add and erase, the tools on the left and the filmstrip below; hand edits survive a change of shape.
+- **Several frames from one sheet.** A sheet with many drawings (a 3 × 4 grid, for example) becomes as many frames in one pass, and SCN sees it by itself, as it does with photos (`griglia.py`): after PREVIEW the grid is already drawn and numbered, and a new sheet scanned with SCAN FRAME becomes its frames at once, with one click to keep it whole. The grid is found from small printed crosses (+) at the corners of the cells, from boxes drawn around them, or from the drawings themselves when they sit in regular rows and columns: plain image processing, and nothing is proposed when the layout is not clear. In the **glass** view you can zoom, draw the rectangle, and set *columns*, *rows* and, under *more*, gaps, inset and order. **split sheet** does the same on a sheet already scanned.
+- **In register.** Every cell is fitted to its own four marks (`registro.py`), so the sheets of one animation come out in register with each other; the whole sheet of every pass is kept, lossless, in the animation folder. Without marks SCN uses the paper edges when it sees them clearly. A sheet of frames is scanned at the best step of the scanner up to 600 dpi (a drawing of 58 mm comes out about 1360 px wide), *Resolution* lists the real steps with the frame size they give, and frames are never enlarged: SCN says which sheets to scan again for more. A cut-out painted by hand follows its frame when it is put in register or scanned again.
+- **Rotation by hand.** Under the frame bar, the **rotation** row turns the selected frames by 0.1° or 1°, or by the degrees you type (−45 to +45, + is clockwise); Alt + , and Alt + . do the same from the keyboard, Alt + arrows move a frame by one pixel. A turned frame is always drawn again from the original scan, in one pass (a cell of a sheet from the kept sheet), so turning never adds up losses. ALIGN says when it replaces changes made by hand.
+- **Blank sheets.** SCN makes the paper too (`foglio.py`): **blank sheets** opens a panel where you choose A4 or Letter, columns, rows, the shape of the frame and how many sheets, and MAKE PDF writes a file to print at 100%, with the registration crosses SCN looks for and the frame numbers outside the frames. Print it, draw one frame in each space, scan the sheets: the grid is found by itself and every frame comes out the same size and in register. With one frame on a sheet, use ALIGN after scanning.
+- **Cut-out.** One menu for the whole animation: *Off*, *Objects* (anything on the glass: toys, leaves, hands, cut paper; cut out of the scanner lid) or a print shape (*Straight*, *White border*, *Deckled*, *Rounded*, *Oval*, *Polygon*, *Follow edge*) applied to every print in the frame, each left where it lies. A print the chosen shape does not suit stays cut as an object, and the frame is marked. **Edit cut-out** opens one frame with the tools of the cut lab on the left and the filmstrip below: ADD (B) and ERASE (E), each *exact* or *smart edge* (it stops where the object ends), SNAP (M), SMOOTH (S), ZONE (R), the same brush, zoom and keys; hand edits survive a change of shape.
 - **Colour and preset.** Colour or black and white, and one preset for the whole animation (the same presets, film looks and LUTs as the photos). It is applied when the animation plays and when it is exported: the stored frames are never changed.
 - **Resolution.** Width and height are typed in pixels (with a lock for the proportions, a swap key and ready formats: 16:9, 9:16, 1:1, 4:3, 3:2, 4K). After a PREVIEW the field, the rectangle of the glass that becomes the frame, is moved and resized over the picture: every frame is the same area of the glass. SCN scans it at the first real step of the scanner that is enough and reduces it to the exact size, never enlarged; one line always says the real dpi and pixels. **Frame rate** from 1 to 30 frames per second, with minus and plus keys.
-- **Stage:** play, step, loop / once / ping-pong, hold a frame longer, reorder by dragging, duplicate, reverse, onion skin over the neighbouring frames. **Align** puts the sheet of every frame on the first one (move and turn, never scale) and can be removed again; Alt and the arrows nudge a frame by hand.
+- **Stage:** play, step, loop / once / ping-pong, hold a frame longer, reorder by dragging, duplicate, reverse, onion skin over the neighbouring frames. **Align** puts the frames in register with the first one and says what it used: the printed crosses if there are any, then the paper edges, then the sheet of paper as the largest object. It can be removed again; Alt and the arrows nudge a frame by hand.
 - **Animations** live in their own cards: open one again at any time and go on, rename, delete with undo.
 - **Export** screen: GIF (hard-edge transparency), **MOV with transparency** (QuickTime Animation written by SCN itself, constant frame rate, every frame a key frame: made for video timelines), PNG sequence, APNG, WebP, and ProRes 4444 or MP4 through ffmpeg when it is on the computer. Several formats in one go; size (full, 1080p, 720p, 540p or typed, never larger than the animation), frame rate, loop and repeats, background, estimated sizes.
 - An animation folder copied from another computer is not trusted: it cannot reach files outside itself, and oversized pictures are refused before they are opened.
@@ -302,13 +310,15 @@ SCN talks to scanners through several back-ends and picks the best one automatic
 | **WIA** | Windows | Native Windows Image Acquisition; flatbed and feeder; full error decoding and automatic recovery of the scanner service. |
 | **TWAIN 64-bit** | Windows | Through `scanengine` (MIT). |
 | **TWAIN 32-bit helper** | Windows | `twain_bridge.py` in a bundled 32-bit Python with pytwain, run as a separate process; used for drivers that only exist as 32-bit TWAIN (e.g. Epson Scan for the Perfection V600) — lid light, film zones, 16-bit. |
-| **SANE** | Windows, macOS, Linux | Over 2,000 scanner models by name. On Windows SCN ships the MSYS2 build of SANE 1.4 (~60 back-ends: epson2, coolscan2/3, genesys, gt68xx, plustek…), which revives many scanners that no longer have a Windows 10/11 driver (Nikon Coolscan, older Epson Perfection, Canon LiDE, Plustek OpticFilm…); USB scanners need Microsoft's generic WinUSB driver, and SCN explains how to assign it in Device Manager. On Linux and macOS SCN uses the system SANE (`sane-utils` / `brew install sane-backends`). |
+| **SANE** | Windows, macOS, Linux | About 2,200 scanner models by name in SANE's own lists: SANE rates about 1,570 of them "complete" or "good", and about 500 were never tested, not even by SANE. These are SANE's words, not our tests. On Linux and macOS SCN also understands the option names of the external drivers (sane-airscan, HPLIP, Brother brscan, Epson iscan / ImageScan, Samsung / HP unified driver): these paths are checked against simulated drivers, not on real devices. On Windows SCN ships the MSYS2 build of SANE 1.4 (~60 back-ends: epson2, coolscan2/3, genesys, gt68xx, plustek…), which revives many scanners that no longer have a Windows 10/11 driver (Nikon Coolscan, older Epson Perfection, Canon LiDE, Plustek OpticFilm…); USB scanners need Microsoft's generic WinUSB driver, and SCN explains how to assign it in Device Manager. On Linux and macOS SCN uses the system SANE (`sane-utils` / `brew install sane-backends`). |
 | **eSCL / AirScan (Mopria)** | all | Driverless network scanning for most multifunction printers of the last decade (HP, Canon, Epson, Brother, Kyocera, Xerox, Ricoh…), found by Bonjour/mDNS (`_uscan._tcp`); also over USB with pyusb + libusb. Glass and document feeder; 48-bit prints when the scanner offers RGB48; also through private networks such as Tailscale. |
 | **WSD, IPP Scan** | Windows | Network scanners that speak a public protocol, through `scanengine`. |
 | **Image Capture (ICA)** | macOS | Through ImageCaptureCore. |
 | **Inbox folder** | all | Any device or program that can save a file. |
 
 If the scanner you chose is unplugged and another one answers, SCN says which one it is using, follows the real limits of that scanner and goes back to yours by itself when it returns. **AUTO** looks for film only on scanners that can light it.
+
+**Is my scanner supported?** In the SCANNER window type brand and model: SCN looks it up in a built-in list of about 4,500 models taken from the public lists of SANE, sane-airscan and ipp-usb (`scanner_noti.json`), and tells you which way to use on your system. It never installs drivers by itself. A model that is not listed may still work through its Windows or macOS driver, over the network, or through the inbox folder.
 
 Developed and tested daily on the **Epson Perfection V600**, tested on the **Epson Perfection V850** and, by the beta testers, on office multifunction printers over the network and on Linux. A *speed* profile is measured per scanner so progress estimates match the hardware.
 
@@ -388,7 +398,7 @@ window.py ──(pywebview: WebView2 on Windows, WKWebView on macOS)──┐
                                                                  └─ layout.py      archive names
 ```
 
-- **Process model.** `window.py` opens the native window in about a second and shows a splash while `server.py` (the engine) starts as a separate process; the window switches to the app as soon as the engine answers. Scanner passes (`scan_proc.py`), the TWAIN helper and the cutters run in their own processes so they can be stopped, and a stuck driver never freezes the interface. If no native web view is available, SCN opens in the default browser.
+- **Process model.** `window.py` opens the native window in about a second and shows the loading screen (the SCN logo, drawn on paper and animated with SCN's own Animation section) while `server.py` (the engine) starts as a separate process; the window switches to the app as soon as the engine answers. Scanner passes (`scan_proc.py`), the TWAIN helper and the cutters run in their own processes so they can be stopped, and a stuck driver never freezes the interface. If no native web view is available, SCN opens in the default browser.
 - **Stack.** Python 3.13, NumPy, OpenCV, Pillow, ONNX Runtime; the interface is one self-contained HTML file (`ui.html`) with runtime translation (`lingue/*.json`, 5 languages) and CSS themes (`temi/`). Light or dark follows the system at every start.
 - **Robustness.** Watchdog and health checks on the scanner, automatic retry and recovery of WIA errors, a crash marker that offers a report on the next start, queued reports when offline.
 
@@ -400,27 +410,29 @@ window.py ──(pywebview: WebView2 on Windows, WKWebView on macOS)──┐
 git clone https://github.com/criticalhitclub/SCN.git
 cd SCN
 python3 -m venv .venv && . .venv/bin/activate      # Python 3.12 or 3.13
-pip install -r requirements.txt                    # numpy, opencv-python-headless, Pillow, onnxruntime
+pip install -r programma/requirements.txt          # numpy, opencv-python-headless, Pillow, onnxruntime
 pip install rawpy==0.28.0 pywebview==6.2.1         # optional: camera RAW, native window
-python server.py                                   # or: python window.py   (native window)
+python programma/server.py                         # or: python programma/window.py   (native window)
 ```
 
-Then open `http://127.0.0.1:8765/` if the browser does not open by itself. On Linux and macOS `sh SCN.sh` does all of this for you. Scanner access needs the relevant system pieces (SANE on Linux; on Windows WIA works out of the box, TWAIN 32-bit needs the `py32` helper runtime that the Windows package ships).
+Then open `http://127.0.0.1:8765/` if the browser does not open by itself. The launchers do all of this for you: `sh SCN.sh` on Linux and macOS, a double-click on `SCN.command` on macOS or on `SCN.bat` on Windows (which needs Python from python.org). Your scans go to `SCANS`, next to `programma`; git ignores them, and everything else SCN writes while it runs. Scanner access needs the relevant system pieces (SANE on Linux; on Windows WIA works out of the box, TWAIN 32-bit needs the `py32` helper runtime that the Windows package ships).
 
 ---
 
 ## Repository layout
 
+The repository has the same shape as the packages: the launchers at the top, the program in `programma`.
+
 | Where | What |
 |---|---|
-| `*.py`, `ui.html`, `splash.html` | the program: `server.py` (local web server), `core.py` (scanner and archive), `engine.py` (cutting), `film.py`, `restore.py`, `esperto.py`, `window.py`… |
-| `SCN.bat`, `SCN.sh`, `SCN.command` | start SCN on Windows, Linux and macOS from source |
-| `DIAGNOSI.bat` | Windows check-up, for when SCN does not open |
-| `lingue/`, `temi/` | translations and looks |
-| `mac/` | what the macOS app is made of |
-| `strumenti/` | package builder and tests |
+| `SCN.bat`, `SCN.command`, `SCN.sh` | start SCN from source on Windows, macOS and Linux |
+| `programma/` | the program: `server.py` (local web server), `ui.html` (the interface), `core.py` (scanner and archive), `engine.py` (cutting), `film.py`, `restore.py`, `esperto.py`, `window.py`… |
+| `programma/lingue/`, `programma/temi/` | translations and looks |
+| `programma/rullini/` | the film looks |
+| `programma/licenze/` | licence texts |
+| `programma/DIAGNOSI.bat` | Windows check-up, for when SCN does not open |
 | `docs/` | text manuals shipped in the packages; the pictures of this page (`docs/img`) |
-| `licenze/` | licence texts |
+| `strumenti/` | package builder and tests; `strumenti/mac` is what the macOS app is made of |
 
 ---
 
@@ -477,12 +489,13 @@ SCN stands on the work of many people:
 - Thanks to **[sickn33](https://github.com/sickn33)**, who found and reported three faults in reading files with several pages (pull requests #2, #3 and #4), fixed in 5.32, and wrote the straightening of very tilted documents (pull request #5).
 - **scanengine** (`scanengine_lite.py`, `scandrivers_pubblici.py`, MIT) — WIA, TWAIN, eSCL/AirScan and WSD acquisition.
 - **SANE** and **MSYS2** — the scanner drivers shipped for Windows (GPL with the SANE exception). Their complete source code is published next to every release as `SCN_sorgenti_SANE_1.4.0.zip`.
+- The list of known scanners (`scanner_noti.json`) is made of facts from the description files of **sane-backends** (GPL 2 or later; `utsushi.desc` GPL 3 or later), the compatibility list of **sane-airscan** (Alexander Pevzner, GPL 2 or later with the SANE exception) and the quirks list of **ipp-usb** (OpenPrinting, BSD 2-Clause). The words about support are theirs.
 - **Python**, **NumPy**, **OpenCV**, **Pillow**, **ONNX Runtime**, **RapidOCR / PaddleOCR**, **rawpy / LibRaw**, **pywebview**, **zeroconf** and the other packages in [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt).
 - **OpenCV Zoo** models: YuNet (Shiqi Yu), SFace, PP-ResNet50 (PaddlePaddle).
 - Optional readers, downloaded on request: llama.cpp (ggml), Qwen3.5, ITA-OCR, olmOCR 2, LightOnOCR (Historic German Handwriting), PaddleOCR-VL.
 - Fonts: **Inter** (SIL OFL 1.1), **Yellowtail** by Astigmatic (Apache 2.0).
 - **pytwain** (GPL-2.0), used only by the separate 32-bit TWAIN helper process.
 
-Full list with licences and copyright lines: [`CREDITS.txt`](CREDITS.txt), [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) and the `licenze/` folder. The full manual and change log, in Italian, is [`docs/LEGGIMI.txt`](docs/LEGGIMI.txt).
+Full list with licences and copyright lines: [`CREDITS.txt`](CREDITS.txt), [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) and the [`programma/licenze/`](programma/licenze) folder. The full manual and change log, in Italian, is [`docs/LEGGIMI.txt`](docs/LEGGIMI.txt).
 
 Epson, Perfection, Nikon, Coolscan, Canon, Plustek and the other names mentioned are trademarks of their owners; SCN is an independent project, not affiliated with them.

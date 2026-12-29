@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+from dove import PROG   # (5.34)
+
 import cv2
 import numpy as np
 from PIL import Image
@@ -16,7 +18,7 @@ def setUpModule():
     global core
     tmp = tempfile.TemporaryDirectory()
     unittest.addModuleCleanup(tmp.cleanup)
-    for f in Path(__file__).resolve().parents[1].glob('*.py'):
+    for f in Path(PROG).glob('*.py'):
         shutil.copy(f, tmp.name)
     sys.path.insert(0, tmp.name)
     import core

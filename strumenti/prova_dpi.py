@@ -4,7 +4,7 @@ Senza scanner: un WIA finto intero (win32com finto, la passata gira davvero in s
 finto e le risposte eSCL. Si lavora su una copia del programma in una cartella temporanea: l'archivio vero non si tocca.
   python strumenti/prova_dpi.py        esce con 1 se una prova non passa"""
 import sys, os, json, shutil, tempfile, glob, csv, queue, types, time
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
+from dove import PROG as ROOT; sys.dont_write_bytecode = True
 TMP = tempfile.mkdtemp(prefix='scn_dpi_'); APP = os.path.join(TMP, 'app'); FINTI = os.path.join(TMP, 'finti'); CONF = os.path.join(TMP, 'driver.json')
 os.makedirs(APP); os.makedirs(os.path.join(FINTI, 'win32com')); DIARIO = os.path.join(TMP, 'passate.txt')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, APP)

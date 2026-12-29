@@ -8,7 +8,7 @@ passo si confrontano i contenuti: mai perso o cambiato un file di chi usa SCN, m
 Meta' delle storie girano su un disco come exFAT: niente collegamenti, maiuscole e minuscole uguali."""
 import os, re, sys, json, time, errno, types, random, shutil, builtins, tempfile, subprocess
 
-PROG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG   # (5.34)
 sys.path.insert(0, PROG)
 import copie, layout as LY
 

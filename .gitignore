@@ -41,3 +41,24 @@ lingua.txt
 cartella_modelli.txt
 cartelle_recenti.json
 .ponte_stop
+# (5.34) il resto di quello che SCN scrive quando si avvia da qui: accanto a "programma" o dentro
+.venv/
+venv64/
+.python/
+.python.tmp/
+.python.tgz
+.finestra/
+.finestra_wv/
+.cartella_chiesta
+.versione
+.scn_prova*
+.cache/
+avvio.log
+avvio_vecchio.log
+install.log
+_tmp_scan.png
+twain_impara.json
+SCN_report_*.zip
+# (5.34) i pezzi per costruire i pacchetti
+_build/
+strumenti/avvio/SCN.exe

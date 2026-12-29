@@ -11,7 +11,8 @@ corretta entra nel gruppo: da li' in poi non puo' piu' rompersi senza che si ved
 I riferimenti stanno in strumenti/collaudo_riferimenti.json (misure, tipo, impronta della sagoma, profilo dei lati).
 Le grezze non stanno nel programma: sono le tue (SCANSIONI\\grezze). La stampa nella grezza si ritrova come fa RECUT."""
 import sys, os, json, time, hashlib, re
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+HERE = os.path.dirname(os.path.abspath(__file__))
+from dove import PROG as ROOT   # (5.34)
 sys.path.insert(0, ROOT)
 import numpy as np, cv2
 import core, engine

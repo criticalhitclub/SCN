@@ -7,7 +7,7 @@ e che la nota sulla scheda dica quello che il motore ha fatto davvero.
 
   python strumenti/prova_recut_tipo.py        esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG as ROOT   # (5.34)
 TMP = tempfile.mkdtemp(prefix='scn_recut_tipo_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True

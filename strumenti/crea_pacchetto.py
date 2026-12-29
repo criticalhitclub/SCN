@@ -10,7 +10,7 @@ Fuori restano: SCANSIONI, _vecchi, log, stato dello scanner di questo PC (twain_
 il collegamento SCN.lnk (l'app lo rifa' da sola), la cache della finestra, i modelli della lettura profonda (26 GB: chi
 la accende li scarica dall'app) e gli esempi/correzioni imparati dalle foto di questo archivio.
 
-Uso:   python\python.exe strumenti\crea_pacchetto.py      (dalla cartella di SCN)
+Uso:   python\python.exe strumenti\crea_pacchetto.py      (dalla cartella di SCN; nel repository: programma\python\python.exe)
 Esce:  _pacchetto\SCN_<versione>_win64.zip
        --mac          invece: _pacchetto\SCN_<versione>_mac.zip. (5.04) Dentro c'e' UNA cosa sola, "Install SCN.command",
                       con SCN.app compressa in fondo (tar.gz dopo la riga __SCN_APP__) e la sua icona (__MACOSX/._...):
@@ -30,15 +30,16 @@ STOP = []                                        # (4.17) "timeout" o chiusura: 
 try: signal.signal(signal.SIGTERM, lambda *a: STOP.append(1))     # per bene (interrotto a meta' lo zip restava rotto)
 except Exception: pass
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # la cartella di SCN (questo file sta in strumenti)
+from dove import RADICE, PROG, MAC as MAC_DIR   # (5.34) il programma sta in "programma" (il repository) o in cima (una cartella di lavoro): lo dice dove.py
 DOCS = ('LEGGIMI.txt', 'README.txt', 'BETA.txt')     # (5.32) nel repo stanno in docs, nel pacchetto accanto al programma
+IN_CIMA = ('CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt')      # (5.34) nel repo stanno in cima, nel pacchetto accanto al programma
 ROOT = 'SCN'                                    # cartella dentro lo zip
 TOP_FILES = ['SCN.bat', 'DIAGNOSI.bat', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html',
              'scn.ico', 'scn_icon.svg', 'scn_logo.svg']
 MAC = '--mac' in sys.argv                       # (4.17) SCN.app per macOS
 UNIX = '--unix' in sys.argv or MAC              # (4.17) pacchetto per Linux (e il contenuto di SCN.app)
 if MAC: ROOT = 'SCN per Mac'                    # (4.21) non "SCN": si confondeva con la cartella SCN dei dati (~/SCN)
-MAC_RT = os.environ.get('SCN_MAC_RT') or os.path.join(HERE, '_build', 'mac_runtime')
+MAC_RT = os.environ.get('SCN_MAC_RT') or os.path.join(RADICE, '_build', 'mac_runtime')
 MAC_ARCH = ['arm64', 'x86_64']
 # (4.24) pacchetto ordinato (Windows e Linux): fuori solo l'avvio con l'icona (SCN.exe / SCN.sh) e il LEGGIMI,
 # tutto il resto nella cartella "programma". SCANSIONI la crea SCN accanto all'avvio (core.OUT).
@@ -48,7 +49,7 @@ MAC_ARCH = ['arm64', 'x86_64']
 APP = ROOT + '/Manual install/SCN.app'
 BASE = APP + '/Contents/Resources/scn' if MAC else ROOT + '/programma'   # dove stanno i file del programma
 LEGGIMI_FUORI = 'LEGGIMI - README.txt'
-AVVIO_EXE = os.path.join(HERE, 'strumenti', 'avvio', 'SCN.exe')
+AVVIO_EXE = os.path.join(RADICE, 'strumenti', 'avvio', 'SCN.exe')
 RIUSA = sys.argv[sys.argv.index('--riusa') + 1] if '--riusa' in sys.argv else None   # zip di prima: i file uguali si copiano gia' compressi
 if UNIX:
     TOP_FILES = ['SCN.command', 'SCN.sh', 'requirements.txt', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html',
@@ -72,7 +73,7 @@ if MAC:                                          # (4.21) l'app ha tutto dentro:
 
 
 def versione():
-    m = re.search(r"^VERSION\s*=\s*'([^']+)'", open(os.path.join(HERE, 'server.py'), encoding='utf-8').read(), re.M)
+    m = re.search(r"^VERSION\s*=\s*'([^']+)'", open(os.path.join(PROG, 'server.py'), encoding='utf-8').read(), re.M)
     if not m: raise SystemExit('non trovo VERSION in server.py')
     return m.group(1)
 
@@ -83,17 +84,17 @@ def elenco():
     for f in TOP_FILES:
         out.append(f)
     # (5.30) l'indirizzo del postino dei report: sta solo nei pacchetti (report.json e' fuori dal repo, .gitignore)
-    if os.path.isfile(os.path.join(HERE, 'report.json')): out.append('report.json')
-    for f in sorted(os.listdir(HERE)):
-        if f.endswith('.py') and os.path.isfile(os.path.join(HERE, f)): out.append(f)
+    if os.path.isfile(os.path.join(PROG, 'report.json')): out.append('report.json')
+    for f in sorted(os.listdir(PROG)):
+        if (f.endswith('.py') or f == 'scanner_noti.json') and os.path.isfile(os.path.join(PROG, f)): out.append(f)      # (5.34) i modelli noti
     for f in MODELLI:
         out.append('modelli/' + f)
     for d in DIRS:
-        for base, dirs, files in os.walk(os.path.join(HERE, d)):
+        for base, dirs, files in os.walk(os.path.join(PROG, d)):
             dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
             for f in sorted(files):
                 if f.endswith('.pyc'): continue
-                rel = os.path.relpath(os.path.join(base, f), HERE).replace(os.sep, '/')
+                rel = os.path.relpath(os.path.join(base, f), PROG).replace(os.sep, '/')
                 # (5.0) pytwain (GPL-2.0-only) non va nel Python a 64 bit del pacchetto, dove c'e' OpenCV: chi vuole il TWAIN
                 # diretto lo installa dal tasto. Resta solo in py32, col ponte che e' un programma a parte.
                 if re.match(r'python/Lib/site-packages/(twain/|pytwain-)', rel, re.I): continue
@@ -103,15 +104,16 @@ def elenco():
         if r in seen: continue
         src = 'twain_bridge.py' if r == 'py32/twain_bridge.py' else r      # la copia in py32 la rifa' l'app a ogni avvio: nello zip va quella di adesso
         if r in DOCS: src = 'docs/' + r
-        seen.add(r); res.append((os.path.join(HERE, src.replace('/', os.sep)), BASE + '/' + r))
+        da = RADICE if r in DOCS or r in IN_CIMA else PROG
+        seen.add(r); res.append((os.path.join(da, src.replace('/', os.sep)), BASE + '/' + r))
     if not MAC:                                  # (4.24) fuori dalla cartella programma: l'avvio e il LEGGIMI
-        res += [(os.path.join(HERE, 'docs', 'BETA.txt'), ROOT + '/' + LEGGIMI_FUORI)]
+        res += [(os.path.join(RADICE, 'docs', 'BETA.txt'), ROOT + '/' + LEGGIMI_FUORI)]
         res += [(None, ROOT + '/SCN.sh')] if UNIX else [(AVVIO_EXE, ROOT + '/SCN.exe')]
     if MAC:                                      # l'app: avvio, icona, Python con le librerie, istruzioni accanto all'app
-        # (4.38) il doppio clic parte da un vero programma per Mac (mac/lanciatore, firmato alla fine con firma_mac):
+        # (4.38) il doppio clic parte da un vero programma per Mac (strumenti/mac/lanciatore, firmato alla fine con firma_mac):
         # lo script di avvio sta in Resources. Il programma firmato e il sigillo dei file si aggiungono in firma_zip().
-        res += [(os.path.join(HERE, 'mac', 'avvio.sh'), APP + '/Contents/Resources/avvio.sh'),
-                (os.path.join(HERE, 'scn.icns'), APP + '/Contents/Resources/scn.icns'),
+        res += [(os.path.join(MAC_DIR, 'avvio.sh'), APP + '/Contents/Resources/avvio.sh'),
+                (os.path.join(PROG, 'scn.icns'), APP + '/Contents/Resources/scn.icns'),
                 # (5.04) "Install SCN", l'aiuto e il LEGGIMI non stanno piu' accanto all'app: lo zip finale contiene solo
                 # "Install SCN.command" con l'app dentro (fai_installer). Lo zip qui e' solo l'app firmata.
                 ]
@@ -201,7 +203,7 @@ def firma_zip(zp):
             if rel.startswith(('MacOS/', '_CodeSignature/')): continue
             files[rel] = firma_mac.hash_file(z.read(n))
     if info is None: raise SystemExit('firma: manca Info.plist')
-    with open(os.path.join(HERE, 'mac', 'lanciatore'), 'rb') as fh: lan = fh.read()
+    with open(os.path.join(MAC_DIR, 'lanciatore'), 'rb') as fh: lan = fh.read()
     exe, cr = firma_mac.firma_app(lan, info, files, 'club.criticalhit.scn')
     with zipfile.ZipFile(zp, 'a', zipfile.ZIP_DEFLATED) as z:
         for n, data, mode in ((MAC_SIGILLO, cr, 0o100644), (MAC_EXE, exe, 0o100755)):
@@ -262,14 +264,14 @@ def main():
     cont = '--continua' in a
     tempo = float(a[a.index('--tempo') + 1]) if '--tempo' in a else 0
     t0 = time.time(); ver = versione()
-    leggimi = os.path.join(HERE, 'README.md')                      # (5.33) i nomi dei file nel README sono quelli veri: vanno cambiati a ogni versione
+    leggimi = os.path.join(RADICE, 'README.md')                      # (5.33) i nomi dei file nel README sono quelli veri: vanno cambiati a ogni versione
     if os.path.isfile(leggimi) and f'SCN_{ver}_win64.zip' not in open(leggimi, encoding='utf-8').read():
         raise SystemExit(f'README.md parla di un\'altra versione: metti SCN_{ver}_... nella tabella dei download')
-    outd = os.path.join(HERE, '_pacchetto'); os.makedirs(outd, exist_ok=True)
+    outd = os.path.join(RADICE, '_pacchetto'); os.makedirs(outd, exist_ok=True)
     zp = os.path.join(outd, f'SCN_{ver}_mac.zip' if MAC else f'SCN_{ver}_linux.zip' if UNIX else f'SCN_{ver}_win64.zip')
     if MAC:                                      # (5.04) prima l'app firmata (zip di lavoro), poi lo zip finale con l'installer
         zp_fin = zp
-        zp = os.path.join(HERE, '_build', 'mac_app', f'SCN_{ver}_mac_app.zip'); os.makedirs(os.path.dirname(zp), exist_ok=True)
+        zp = os.path.join(RADICE, '_build', 'mac_app', f'SCN_{ver}_mac_app.zip'); os.makedirs(os.path.dirname(zp), exist_ok=True)
         if '--solo-installer' in a:
             return fai_installer(zp, zp_fin, t0)
     files = elenco()
@@ -374,20 +376,20 @@ def extra_scrivi(zf):
     for nome in MAC_EXTRA:
         zi = zipfile.ZipInfo(nome, time.localtime()[:6]); zi.create_system = 3; zi.external_attr = 0o100644 << 16
         zi.compress_type = zipfile.ZIP_STORED if nome.endswith('.mp4') else zipfile.ZIP_DEFLATED
-        with open(os.path.join(HERE, 'mac', 'extra', nome), 'rb') as fh: zf.writestr(zi, fh.read())
+        with open(os.path.join(MAC_DIR, 'extra', nome), 'rb') as fh: zf.writestr(zi, fh.read())
 
 
 def fai_installer(zp_app, zp_fin, t0):
     """(5.04) lo zip per Mac come quello provato il 17.12.2026: UNA cosa sola, "Install SCN.command" = lo script
-    mac/installa.command + la riga __SCN_APP__ + SCN.app in tar.gz (permessi 700/600, proprietario 0). Accanto, nascosto,
+    strumenti/mac/installa.command + la riga __SCN_APP__ + SCN.app in tar.gz (permessi 700/600, proprietario 0). Accanto, nascosto,
     __MACOSX/._Install SCN.command con l'icona. Lo script, se trova la riga, scompatta l'app da se' e la installa."""
     if not os.path.exists(zp_app): print('manca l\'app pronta:', zp_app); return 2
-    with open(os.path.join(HERE, 'mac', 'installa.command'), 'rb') as fh: sc = fh.read().replace(b'\r\n', b'\n')
+    with open(os.path.join(MAC_DIR, 'installa.command'), 'rb') as fh: sc = fh.read().replace(b'\r\n', b'\n')
     if not sc.startswith(b'#!/bin/bash') or b'\n__SCN_APP__\n' in sc or not sc.endswith(b'\nexit 0\n'):
-        print('mac/installa.command non e\' quello giusto (deve iniziare con #!/bin/bash, finire con exit 0 e non avere la riga __SCN_APP__)'); return 2
+        print('strumenti/mac/installa.command non e\' quello giusto (deve iniziare con #!/bin/bash, finire con exit 0 e non avere la riga __SCN_APP__)'); return 2
     pre = APP + '/'
     nfile = ndir = 0
-    with open(os.path.join(HERE, 'scn.icns'), 'rb') as fh: icona = fh.read()
+    with open(os.path.join(PROG, 'scn.icns'), 'rb') as fh: icona = fh.read()
     # tutto in un passaggio, senza file temporanei: lo script e l'app compressa vanno dritti nella voce dello zip
     with zipfile.ZipFile(zp_app) as z, zipfile.ZipFile(zp_fin, 'w') as zf:
         zi = zipfile.ZipInfo(INSTALLER, time.localtime()[:6]); zi.create_system = 3; zi.external_attr = 0o100755 << 16
@@ -423,11 +425,11 @@ def fai_installer(zp_app, zp_fin, t0):
         nomi = z.namelist()
         if nomi != [INSTALLER] + MAC_EXTRA + ['__MACOSX/._' + INSTALLER]: errori.append(f'voci nello zip: {nomi}')
         for nome in MAC_EXTRA:
-            with open(os.path.join(HERE, 'mac', 'extra', nome), 'rb') as fh:
-                if z.read(nome) != fh.read(): errori.append(f'{nome} diverso da mac/extra/{nome}')
+            with open(os.path.join(MAC_DIR, 'extra', nome), 'rb') as fh:
+                if z.read(nome) != fh.read(): errori.append(f'{nome} diverso da strumenti/mac/extra/{nome}')
         with z.open(INSTALLER) as fh:
             testa = fh.read(len(sc) + 12)
-            if testa != sc + b'__SCN_APP__\n': errori.append('lo script dentro non e\' mac/installa.command')
+            if testa != sc + b'__SCN_APP__\n': errori.append('lo script dentro non e\' strumenti/mac/installa.command')
             with gzip.GzipFile(fileobj=fh) as gz, tarfile.open(fileobj=gz, mode='r|') as tf:
                 tn = [m.name for m in tf]
         if z.read('__MACOSX/._' + INSTALLER)[82 + 256 + 4:82 + 256 + 4 + len(icona)] != icona: errori.append('icona diversa da scn.icns')

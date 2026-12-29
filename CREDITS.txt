@@ -26,6 +26,10 @@ Thank you to the people whose work SCN stands on:
   - Fonts: Inter, by The Inter Project Authors (SIL Open Font License 1.1); Yellowtail, by Astigmatic
     (Apache License 2.0), used for the READ icon.
   - pytwain (GPL version 2), used only by the separate TWAIN helper program.
+  - The list of known scanners (scanner_noti.json): facts from the description files of sane-backends (the SANE project,
+    GPL version 2 or later; utsushi.desc by Olaf Meeuwissen, GPL version 3 or later), from the compatibility list of
+    sane-airscan (Alexander Pevzner, GPL version 2 or later with the SANE exception) and from the quirks list of ipp-usb
+    (OpenPrinting, BSD 2-Clause). The words about support are those of the sources, not tests made by Critical Hit Club.
 
 Special thanks to TheTartalex (https://github.com/TheTartalex)
   His proposal (pull request #1, December 2026, GPL version 3) is behind much of SCN 5.32. These parts come from it,

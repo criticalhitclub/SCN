@@ -5,7 +5,7 @@ giusti, che un file rovinato o sbagliato viene rifiutato con un messaggio, che i
 
   python strumenti/prova_lut.py        esce con 1 se una prova non passa"""
 import sys, os, io, glob, shutil, tempfile, hashlib, time, zipfile
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG as ROOT   # (5.34)
 TMP = tempfile.mkdtemp(prefix='scn_lut_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 shutil.copytree(os.path.join(ROOT, 'rullini'), os.path.join(TMP, 'rullini'))

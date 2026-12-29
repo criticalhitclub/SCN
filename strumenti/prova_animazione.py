@@ -6,7 +6,7 @@ perdono niente, che nomi e percorsi strani sono rifiutati, che l'esportazione ri
 
   python strumenti/prova_animazione.py [cartella con foto vere]      esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, hashlib, json, subprocess, time, socket, io, urllib.request, urllib.parse
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
+from dove import PROG as ROOT; sys.dont_write_bytecode = True
 FOTO = sys.argv[1] if len(sys.argv) > 1 else '/tmp/demo/foto'
 TMP = tempfile.mkdtemp(prefix='scn_anim_'); KO = []
 for f in glob.glob(os.path.join(ROOT, '*.py')) + [os.path.join(ROOT, 'ui.html')]: shutil.copy(f, TMP)

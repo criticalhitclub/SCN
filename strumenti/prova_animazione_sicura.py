@@ -5,7 +5,8 @@ pieno. Archivio provvisorio, nessun server, poca memoria: le misure enormi stann
 
   python strumenti/prova_animazione_sicura.py [cartella col codice da provare]      esce con 1 se una prova non passa"""
 import sys, os, glob, io, json, time, zlib, errno, shutil, struct, tempfile, threading, subprocess, tracemalloc, unicodedata, hashlib
-ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG   # (5.34)
+ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else PROG
 TMP = tempfile.mkdtemp(prefix='scn_sicura_'); FUORI = tempfile.mkdtemp(prefix='scn_fuori_'); KO = []; sys.dont_write_bytecode = True
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP)

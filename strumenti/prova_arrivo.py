@@ -6,7 +6,7 @@ cartella non sposta niente, che se qualcosa va storto resta tutto com'era, e che
 
   python strumenti/prova_arrivo.py        esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, hashlib, threading, queue
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG as ROOT   # (5.34)
 TMP = tempfile.mkdtemp(prefix='scn_arrivo_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True

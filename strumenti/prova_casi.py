@@ -8,9 +8,9 @@ Regola: si aggiunge e si migliora, non si peggiora niente.
   python strumenti/prova_casi.py            -> _vecchi/_prova_casi/riepilogo.txt
 """
 import sys, os, json, glob, time
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-sys.path.insert(0, ROOT)
-OUT = os.path.join(ROOT, '_vecchi', '_prova_casi')
+from dove import PROG, RADICE   # (5.34)
+sys.path.insert(0, PROG)
+OUT = os.path.join(RADICE, '_vecchi', '_prova_casi')
 TOL_MM = 1.0
 
 
@@ -18,7 +18,7 @@ def main():
     import numpy as np, cv2, core, engine, upath
     os.makedirs(OUT, exist_ok=True)
     righe, peggio, meglio = [], 0, 0
-    for att_p in sorted(glob.glob(os.path.join(ROOT, '_casi', '*', 'attesi.json'))):
+    for att_p in sorted(glob.glob(os.path.join(RADICE, '_casi', '*', 'attesi.json'))):
         att = json.load(open(att_p, encoding='utf-8')); d = os.path.dirname(att_p)
         righe.append(f"== {att.get('gruppo')}  ({att.get('fonte', '')})")
         for n, a in att['casi'].items():

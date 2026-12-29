@@ -4,7 +4,8 @@ Le correzioni proposte da sickn33 (#6 - #10), provate con file finti nostri in u
 
   python strumenti/prova_pagine.py [cartella di un'altra versione]        esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, queue, io
-ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TMP = tempfile.mkdtemp(prefix='scn_pagine_')
+from dove import PROG   # (5.34)
+ROOT = sys.argv[1] if len(sys.argv) > 1 else PROG; TMP = tempfile.mkdtemp(prefix='scn_pagine_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
 import numpy as np, cv2

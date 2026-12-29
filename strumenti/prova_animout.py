@@ -5,7 +5,8 @@
 Fotogrammi veri: foto ritagliate col bordo morbido che si muovono sul trasparente. Quello che esce si rilegge con programmi
 diversi da chi l'ha scritto: ffmpeg / ffprobe e Pillow. Senza ffmpeg le prove che lo usano falliscono: qui serve, in SCN no."""
 import os, sys, glob, json, math, time, shutil, subprocess, tempfile, threading
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from dove import PROG   # (5.34)
+sys.path.insert(0, PROG)
 import numpy as np
 import cv2
 from PIL import Image

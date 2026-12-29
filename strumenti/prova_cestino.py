@@ -5,7 +5,7 @@ e che UNDO rimette ogni file identico, byte per byte.
 
   python strumenti/prova_cestino.py [vecchio]   (vecchio: un archivio coi nomi italiani, SCANSIONI)   esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, hashlib, json
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TMP = tempfile.mkdtemp(prefix='scn_cestino_')
+from dove import PROG as ROOT; TMP = tempfile.mkdtemp(prefix='scn_cestino_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
 if 'vecchio' in sys.argv: os.makedirs(os.path.join(TMP, 'SCANSIONI', 'pronte')); open(os.path.join(TMP, 'SCANSIONI', 'stato.json'), 'w').write('{}')
@@ -66,5 +66,16 @@ cestino.cancella(['CS_0003']); fai('cut', 'CS_0003.png'); nuova = tutto(); r = c
 ok('nomi strani rifiutati', not any(cestino.valido(x) for x in ('../x', 'CS_0001/../x', '', None, 'log', 'CS_1', 'state', 'a' * 99)) and cestino.valido('CS_0001') and cestino.valido('R0001_01') and cestino.valido(f'CS_0001{K}'))
 ritocco._CODA[:] = [('CS_0001', {}, None, True), ('CS_0002', {}, None, True)]; ritocco.scarta(['CS_0001']); ok('una foto cancellata esce dalla coda dei preset', [x[0] for x in ritocco._CODA] == ['CS_0002']); ritocco._CODA.clear()
 os.makedirs(os.path.join(cestino.cartella(), 'mia')); open(os.path.join(cestino.cartella(), 'mia', 'x.txt'), 'w').write('x'); n = cestino.svuota(); ok('per sempre: via solo le cartelle fatte da SCN', n == 1 and os.listdir(cestino.cartella()) == ['mia'])
+
+print('\nIL POSTO NELL\'ELENCO (5.34)')
+import server, types
+shutil.rmtree(cestino.cartella()); nn = [f'CS_00{i}' for i in range(20, 26)]; fai('cut', *[n + '.png' for n in nn], f'CS_0022{B}.png'); ordine = nn[::-1][:3] + [f'CS_0022{B}'] + nn[::-1][3:]
+h = types.SimpleNamespace(results=[{'name': n} for n in ordine], state={'last_front': [{'name': n, 'w_mm': 1} for n in nn]}); lf0 = list(h.state['last_front']); core.save_state = server.save_state = lambda s: None
+def via(*x): f, _ = cestino.cancella(list(x)); server.schede_via(h, set(f) | ({f'CS_0022{B}'} if 'CS_0022' in f else set())); return [r['name'] for r in h.results]
+def torna(): o, _ = cestino.rimetti(); server.schede_torna(h, o); return [r['name'] for r in h.results]
+for cosa, x in (('una in mezzo', ['CS_0023']), ('la prima', ['CS_0025']), ('l\'ultima', ['CS_0020']), ('tre di fila col retro', ['CS_0021', 'CS_0022', 'CS_0023']), ('tutte', nn)):
+    a = via(*x); b = torna(); ok(f'{cosa}: UNDO la rimette dov\'era', len(a) < len(ordine) and b == ordine and h.state['last_front'] == lf0, b)
+via('CS_0022'); via('CS_0021', 'CS_0024'); h.results.insert(0, {'name': 'CS_0030'}); torna(); r = torna(); ok('due giri, e nel frattempo una scansione nuova', r == ['CS_0030'] + ordine, r); h.results.pop(0)
+via('CS_0023'); h.state['last_front'] = [{'name': 'CS_0040'}]; torna(); ok('una passata nuova: i fronti di prima non ci entrano', h.state['last_front'] == [{'name': 'CS_0040'}])
 shutil.rmtree(TMP, ignore_errors=True)
 print('\n' + ('TUTTO BENE' if not KO else f'{len(KO)} PROVE NON PASSATE: ' + '; '.join(KO))); sys.exit(bool(KO))

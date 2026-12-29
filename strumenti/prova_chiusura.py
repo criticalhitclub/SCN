@@ -4,7 +4,7 @@ Uso: python3 prova_chiusura.py [normale|spento|bloccato|avvio|modifiche|annulla|
 riapri = si riapre SCN mentre il motore di prima finisce un lavoro lungo: deve restare un motore solo, con la finestra attaccata a quello.
 resta = quello di prima non se ne va: nessun secondo motore, e la finestra lo dice. La schermata di avvio e' quella vera (splash.html, con node)"""
 import os, sys, time, types, signal, threading, subprocess, json, shutil, urllib.request
-QUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, QUI)
+from dove import PROG as QUI; sys.path.insert(0, QUI)
 CASI = ('normale', 'spento', 'bloccato', 'avvio', 'modifiche', 'annulla', 'riapri', 'resta')
 
 

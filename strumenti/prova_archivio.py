@@ -11,9 +11,9 @@ _vecchi/_prova_archivio:
 
   python strumenti/prova_archivio.py [quante]      (senza numero: tutte)"""
 import sys, os, time, json, csv, traceback
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-sys.path.insert(0, ROOT)
-OUT = os.path.join(ROOT, '_vecchi', '_prova_archivio')
+from dove import PROG, RADICE   # (5.34)
+sys.path.insert(0, PROG)
+OUT = os.path.join(RADICE, '_vecchi', '_prova_archivio')
 
 
 def _setup():
@@ -40,7 +40,7 @@ def one(name):
     """-> dict con il confronto per una grezza"""
     import numpy as np, cv2
     import core, engine, layout as LY                     # (5.03) core sceglie il profilo, LY da' i nomi
-    from strumenti.collaudo import dpi_of
+    from collaudo import dpi_of                            # (5.34) accanto a questo file, in tutte e due le disposizioni
     t = time.time()
     r = {'nome': name}
     try:

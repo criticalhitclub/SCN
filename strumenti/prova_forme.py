@@ -8,7 +8,7 @@ del laboratorio contro il taglio applicato, e il contorno SVG.
   python strumenti/prova_forme.py [cartella delle foto] [cartella dove lasciare i risultati ridotti]
 """
 import sys, os, glob, math, time, tempfile, re
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+from dove import PROG as ROOT   # (5.34)
 sys.path.insert(0, ROOT)
 import numpy as np, cv2
 

@@ -5,7 +5,7 @@
 Un "ascoltatore" di Python segna ogni connessione tentata da vicini.py: spento non ce ne deve essere nessuna, acceso solo verso 127.0.0.1."""
 import os, re, sys, json, time, shutil, tempfile, threading, http.server, socket
 
-PROG = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, PROG)
+from dove import PROG; sys.path.insert(0, PROG)
 D = tempfile.mkdtemp(prefix='scn_vicini_'); x = socket.socket(); x.bind(('127.0.0.1', 0)); PORTA = x.getsockname()[1]; x.close()
 os.environ.update(SCN_VICINI=os.path.join(D, 'vicini.json'), SCN_LANUSB_PORTA=str(PORTA), SCN_CONDIVISIONE=os.path.join(D, 'c.json'))
 import vicini as V

@@ -6,7 +6,7 @@ con quante sono e dove sono andate, anche quando la cartella e' quella scelta in
 
   python strumenti/prova_guida.py        esce con 1 se una prova non passa"""
 import sys, os, glob, queue, shutil, tempfile
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG as ROOT   # (5.34)
 TMP = tempfile.mkdtemp(prefix='scn_guida_')
 for f in glob.glob(os.path.join(ROOT, '*.py')) + [os.path.join(ROOT, 'ui.html')]: shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
@@ -63,7 +63,7 @@ foto(1); foto(2); foto(3); core.EXPORT['formato'] = 'tiff'; core.sync_exports([]
 ex = LY.display_path('export'); ok('tre TIFF: detti una volta, con quanti e dove', detti == [f'3 TIFF copies saved in {ex}'] and len(glob.glob(core.DIR_EXPORT + '/*.tif')) == 3, detti)
 core.sync_exports([]); core.sync_exports([]); ok('giri a vuoto: silenzio', len(detti) == 1, detti)
 foto(4); H.busy = True; core.sync_exports([]); ok('durante un lavoro aspetta', len(detti) == 1 and H.status.startswith('3 TIFF'))
-H.status = 'Done: 1 photos'; H.set_busy(False); ok('e lo aggiunge alla fine del lavoro', detti[1:] == [f'Done: 1 photos · 1 TIFF copy saved in {ex}'], detti[1:])
+H.status = 'Done: 1 photo'; H.set_busy(False); ok('e lo aggiunge alla fine del lavoro', detti[1:] == [f'Done: 1 photo · 1 TIFF copy saved in {ex}'], detti[1:])
 H.set_status('Error: x', 'err'); detti.clear(); foto(5); core.sync_exports([]); foto(6); core.sync_exports([]); ok('un errore non si copre, e la frase non si allunga', detti[-1] == f'Error: x · 1 TIFF copy saved in {ex}' and H.status_kind == 'err', detti)
 
 H.set_status('Ready.'); detti.clear(); MIA = tempfile.mkdtemp(prefix='scn_guida_mia_'); mia = os.path.join(MIA, 'le mie & foto'); os.makedirs(mia); copie.salva({'dest': mia, 'attivo': True})

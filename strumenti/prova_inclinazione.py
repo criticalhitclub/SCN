@@ -2,7 +2,8 @@
     python strumenti/prova_inclinazione.py
 Non serve lo scanner: le pagine si disegnano qui."""
 import os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from dove import PROG   # (5.34)
+sys.path.insert(0, PROG)
 import numpy as np, cv2, documenti as D
 
 DPI, W, H = 150, 1240, 1754
@@ -85,5 +86,29 @@ for n, p in D0.items():
     for bordo in (False, True):
         s = gira(p, 0, bordo); out, inf = pulita(s, clean=False)
         dice(f'dritta: {n}{", bordo scuro" if bordo else ""}', inf['gradi'] == 0 and np.array_equal(D._gray(out), s), f"{inf['gradi']}")
+
+
+# (5.34) IL RETRO DI UNA CARTOLINA: poche righe scritte a mano, ognuna con la sua pendenza. Il cartoncino e' dritto: non si gira
+def cartolina():
+    """148 x 105 mm: la riga in mezzo, qualche riga a mano a sinistra, l'indirizzo a destra"""
+    w, h = 874, 620; p = np.full((h, w), 246, np.uint8)
+    if rng.random() < .6: cv2.line(p, (w // 2, 75), (w // 2, 558), 120, 1)
+    for x0, y0, quante, base in ((44, .28, rng.integers(2, 6), rng.uniform(0, 4)), (481, .4, rng.integers(2, 5), rng.uniform(-1, 3))):
+        for i in range(quante):
+            x = xi = x0 + rng.uniform(0, 20); y = (y0 + .13 * i) * h; t = rng.uniform(9, 15); fine = x + rng.uniform(.2, .36) * w; s = np.tan(np.radians(base + rng.normal(0, 1.3)))
+            while x < fine:
+                n = int(rng.integers(2, 8)); X = x + np.arange(n * 6) / 6 * t * .8
+                cv2.polylines(p, [np.int32(np.round(np.stack([X, y - (X - xi) * s - t / 2 + t / 2 * np.sin(np.arange(n * 6) * 1.05 + rng.normal(0, .25, n * 6)) + rng.normal(0, .6, n * 6)], 1) * 8))], False, 50, 2, cv2.LINE_AA, 3); x += n * t * .8 + t * .9
+    return p
+
+
+C = [cartolina() for _ in range(60)]; g = [D.skew_angle(p, DPI) for p in C]; dice('60 cartoline scritte a mano: girate per sbaglio al massimo 6 (prima erano la meta\')', sum(x != 0 for x in g) <= 6, f'{sum(x != 0 for x in g)}')
+import types
+def lettore(voti):
+    """un lettore finto: voti = quanto si legge in ognuno dei quattro versi"""
+    v = list(voti); box = np.float32([[0, 0], [9, 0], [9, 5], [0, 5]]); sys.modules['ocr'] = types.SimpleNamespace(available=lambda: True, _LOCK=__import__('threading').Lock(), _run=lambda im: [{'t': 'x' * v.pop(0), 'c': 1.0, 'box': box}])
+    return D.read_lines(np.full((60, 90, 3), 255, np.uint8))[1]
+dice('PDF: una pagina capovolta si gira', lettore((8, 5, 200, 3)) == 2); dice('PDF: due parole lette a fatica no', lettore((6, 4, 14, 9)) == 0); dice('PDF: due versi quasi uguali no', lettore((70, 4, 90, 9)) == 0)
+
 s = gira(blocco, 21); dice('spento: non si tocca', np.array_equal(pulita(s, straighten=False, clean=False)[0], s))
 print('\nTUTTO BENE' if not male else f'\n{male} MALE'); sys.exit(bool(male))

@@ -11,6 +11,161 @@ PRIMA VOLTA (pacchetto autonomo per Windows 10/11 a 64 bit)
   Problemi? In SCN: LOG > "report a problem" e manda lo zip che crea. Se SCN non si apre: DIAGNOSI.bat.
   Mac e Linux, e come fare il beta test: BETA.txt.
 
+NOVITA' 5.34 · CORREZIONI DAI REPORT, EDIT PIU' VELOCE, CUT > WHOLE, CONTAGOCCE DEL BIANCO NEUTRO, ANIMATION: PIU' FOTOGRAMMI DA UN FOGLIO
+  - SCHERMATA DI CARICAMENTO (splash.html): al posto del marchio con la barra rossa c'e' l'animazione del logo, disegnata a mano su
+    carta, scansionata e animata con la sezione Animation di SCN. Al centro, non grande, con un filo sottile sotto. Se il disegno
+    non si puo' mostrare resta il marchio di sempre. Si rifa' con strumenti/crea_splash.py quando i disegni cambiano.
+  - ANIMATION, "ROTATION" A MANO (animazione.gira): sotto la barra del fotogramma c'e' la riga rotation: -1, -0.1, +0.1, +1 gradi, oppure
+    si clicca il numero e si scrivono i gradi (da -45 a +45, + = orario). Vale per il fotogramma scelto o per tutti quelli
+    scelti. Tastiera: Alt + , e Alt + . (0,1 grado; con Shift 1 grado); Alt + frecce spostano di 1 px come prima. Il fotogramma
+    girato si ridisegna sempre dall'originale in un passaggio solo (la cella dal foglio tenuto): +2 e poi -2 ridanno gli
+    stessi pixel. ALIGN premuto di nuovo rifa' da capo i fotogrammi che muove e ora lo dice; UNDO rimette i ritocchi a mano.
+    Provato con prova_gira_anim.py.
+  - ANIMATION, "BLANK SHEETS" (foglio.py): SCN prepara anche il foglio da stampare. Carta A4 o Letter, colonne, righe, forma del
+    fotogramma, quanti fogli; MAKE PDF scrive nella cartella export un PDF da stampare al 100%, con le crocette che SCN cerca
+    agli angoli delle celle e i numeri dei fotogrammi fuori dalle celle. Si stampa, si disegna, si scansiona: la griglia si
+    trova da sola e i fotogrammi escono a registro. Con un solo fotogramma per foglio si usa ALIGN dopo la scansione.
+    Provato con prova_foglio.py (carta e scanner finti: non ancora con un foglio stampato davvero).
+  - SCANNER, "IS MY SCANNER SUPPORTED?" (scanner_noti.py, scanner_noti.json): nella finestra SCANNER si scrive marca e modello e
+    SCN dice la strada giusta per quel modello su questo sistema (driver del sistema, SANE con quale driver, rete senza driver,
+    driver esterno da installare su Linux). Circa 4.500 modelli presi dagli elenchi pubblici di SANE, sane-airscan e ipp-usb:
+    le parole sul supporto sono quelle delle fonti, non prove nostre. Non installa mai niente da solo. Gli apparecchi collegati
+    che nessun driver mostra compaiono come NOT READY con la stessa spiegazione.
+  - SANE, I "DIALETTI" DEI DRIVER (sane.py): ogni driver chiama modi, sorgenti e zona a modo suo. Ora SCN capisce quelli di
+    Brother (brscan), HPLIP, Epson iscan / ImageScan, Samsung / HP Laser, Avision, Panasonic KV, Lexmark, e la zona in pixel dei
+    Nikon Coolscan (prima il comando veniva rifiutato). Su Linux e Mac un apparecchio visto da piu' driver e' una riga sola, e
+    webcam e fotocamere non entrano in elenco. Provato con prova_sane_dialetti.py (uno scanimage finto per 36 dialetti), non
+    con apparecchi veri. I driver che andavano ricevono gli stessi comandi di prima.
+  - SCANNER DI RETE (escl.py): ripieghi per le stranezze note degli apparecchi (occupato 503, indirizzo del lavoro sbagliato,
+    XML sporco, PDF con dentro una foto, zona minima...), solo dove la strada normale fallisce.
+  - ANIMATION, PIU' FOTOGRAMMI DA UN FOGLIO (griglia.py, registro.py): un foglio con tanti disegni (per esempio 3 x 4) diventa tanti
+    fotogrammi con una passata sola, e SCN lo capisce DA SOLO, come con le foto: dopo PREVIEW la griglia e' gia' disegnata e
+    numerata; un foglio nuovo scansionato con SCAN FRAME diventa subito i suoi fotogrammi, con una barra che lo dice ("undo",
+    "keep it as one frame"). Una griglia messa a mano non viene mai sostituita; in un'animazione normale, con altri fotogrammi,
+    SCN propone e aspetta un si'. La griglia si trova, nell'ordine: dalle crocette stampate (+) agli angoli delle celle, dai
+    riquadri disegnati o stampati attorno alle celle, dai disegni stessi quando stanno in file e colonne regolari (in questo
+    ultimo caso una passata non si divide da sola: resta una proposta, potrebbero essere oggetti messi in fila). Conti semplici
+    sull'immagine, nessun modello; se la disposizione non e' chiara SCN non propone niente e il motivo va nel log.
+    Vista "glass": zoom e spostamento come in EDIT (pinch, Ctrl + rotella, due dita, + - 0), il rettangolo si disegna trascinando,
+    sotto restano columns, rows, find the grid e "more" (gap, inset, ordine); le frecce spostano il rettangolo di 1 mm.
+    "split sheet", sulla barra del fotogramma, divide un foglio GIA' scansionato senza rifare la scansione.
+    A REGISTRO: ogni cella viene adattata ai suoi quattro segni (crocette o angoli dei riquadri), anche con la griglia messa a
+    mano, cosi' i fogli 1, 2, 3... escono gia' a registro tra loro. L'adattamento corregge anche il piccolo stiramento dello
+    scanner; se cambierebbe la misura di una cella di piu' dell'1% non si usa (la cella si sposta e si gira soltanto) e il log lo
+    dice. Senza segni: i bordi della carta, se si vedono bene. Il foglio intero di ogni passata resta nella cartella
+    dell'animazione (sheets/), senza perdita: un A4 a 150 dpi circa 2 MB, a 600 dpi circa 45 MB.
+    RISOLUZIONE: un foglio di fotogrammi si scansiona al passo migliore dello scanner fino a 600 dpi (tutto il vetro entro 40
+    megapixel): un disegno di 58 mm esce di circa 1360 pixel, non 340. Resolution elenca i passi veri dello scanner con la misura
+    del fotogramma ("600 dpi · 1364 x 1360 px"). Se il primo foglio e' stato scansionato senza PREVIEW (150 dpi), la barra offre
+    "scan again at 600 dpi": sostituisce i 12 fotogrammi al loro posto. I fotogrammi gia' fatti piu' piccoli non si ingrandiscono
+    mai: SCN dice quali fogli rifare ("2 sheets to scan again · sheet 2 of 3: frames 13-24"), e RESCAN rifa' tutte le celle di
+    quel foglio. La misura del fotogramma e' una sola per tutti i fogli: una volta decisa non cambia se il rettangolo viene solo
+    sfiorato. Uno scontorno dipinto a mano segue il suo fotogramma in ALIGN e in RESCAN, anche a risoluzione piu' alta (il
+    fotogramma resta segnato "!" finche' non lo si guarda).
+    ALIGN usa quello che c'e' e lo dice: le celle si ritagliano di nuovo dal foglio tenuto; fogli interi con le crocette si
+    spostano e si girano sulle crocette del primo; se no i bordi della carta, poi l'oggetto piu' grande. Se non sposta niente
+    scrive "Nothing moved" e perche'.
+    Limiti: una cella vuota diventa un fotogramma vuoto; un foglio messo di traverso si trova, ma i disegni restano di
+    traverso; con la griglia si scansiona sempre tutto il vetro, fino a 40 megapixel.
+    Provato con strumenti/prova_griglia.py, prova_trova.py e prova_registro_fogli.py su fogli veri di 12 disegni scansionati a
+    150 dpi; fogli storti, altre risoluzioni, fogli senza crocette e riquadri sono ricavati da quelle scansioni dal programma.
+  - ANIMATION, EDIT CUT-OUT con gli strumenti del cut lab (animatte.py): ADD (B) ed ERASE (E) con "exact" e "smart edge", SNAP
+    (M), SMOOTH (S), ZONE (R); pennello con misura scrivibile, rotella, frecce, [ ]; Alt o X scambiano add/erase, Shift linea
+    dritta; zoom e spostamento come nel lab; viste cut / result / before-after; colore di quello che viene tagliato via.
+    "detection" decide dove si ferma smart edge (non rifa' piu' lo scontorno mentre si trascina). Fuori, perche' qui sarebbero
+    tasti finti: weak e la mappa di sicurezza, SAMPLES, FRAME / SIDE / CORNER / LEVEL. Provato con prova_ritaglio_anim.py.
+  - ANIMATION, VISTA "GLASS": restava vuota anche dopo una scansione. Ora mostra l'ultima immagine del vetro (PREVIEW o l'ultima
+    passata), anche riaprendo SCN, con sopra il rettangolo e la griglia; se non c'e' ancora niente, una riga dice a cosa serve.
+  - PANNELLI IN UNA FINESTRA LORO (pannelli.py), anche su un altro schermo: si prende EDIT, il laboratorio di taglio, l'editor
+    dello scontorno di ANIMATION, LOG, PEOPLE, SCANNER, FOLDER, SETTINGS o READING dalla barra del titolo e lo si trascina fuori
+    da SCN, oppure si preme il tastino accanto alla x. Diventa una finestra vera, da spostare e allargare come le altre, e SCN
+    si ricorda dov'era: la volta dopo quel pannello si riapre li' (se quello schermo non c'e' piu', dentro uno schermo che
+    c'e'). Finche' e' aperta, le foto che si aprono in SCN arrivano li', e quello che si salva li' si vede subito in SCN. Lo
+    stesso tastino rimette il pannello dentro. Al massimo tre finestre alla volta. Chiudendo SCN si chiudono anche loro, e se
+    c'e' qualcosa da salvare prima lo chiede. Si aprono solo i pannelli di un elenco fisso, sempre sull'indirizzo del motore
+    di questa finestra: nessuna porta nuova. Se la finestra non si puo' creare, il pannello resta dentro SCN e lo dice.
+    Restano dentro SCN: le domande (delete, la guida FILM), MATCH BY HAND, RECUT, REPORT, EXPORT e BLANK SHEETS.
+    Provato con strumenti/prova_staccati.py (nel browser), prova_finestre.py (con una finestra finta) e
+    prova_finestra_vera.py: SCN intero con il pywebview vero e finestre vere, ma col motore Qt di Linux senza schermo e due
+    schermi simulati (staccare, misura e posizione, foto mandata di la', domande alla chiusura, riapertura sul secondo
+    schermo e senza). Questa prova ha trovato e fatto correggere la lettura degli schermi. Non provati qui: la finestra di
+    Windows (WebView2) e del Mac, due schermi fisici, zoom diversi fra gli schermi, il mouse vero.
+  - EDIT, "STRAIGHTEN": RADDRIZZARE UNA FOTO DANDO I GRADI. Sotto "preset" c'e' la sezione straighten: cursore da -10 a +10 gradi,
+    il numero si puo' scrivere, tasti -0.1 / level / +0.1 (level: si tira una riga lungo qualcosa che deve stare dritto, e SCN
+    trova i gradi), frecce, rotella, doppio clic = 0. Mentre si muove la foto gira subito con una griglia sopra; con APPLY SCN
+    la ritaglia di nuovo DALLA SCANSIONE GREZZA con quell'angolo e rifa' sopra i ritocchi (luce, colore, curve, polvere,
+    restauro, puntini a mano): non e' una rotazione dell'immagine gia' fatta, quindi non si perde nitidezza. Tornando a un
+    angolo gia' avuto, con gli stessi ritocchi, torna il file di allora, byte per byte. I file di prima vanno in before_recut.
+    C'e' anche nel tasto destro di una foto ("straighten"). La pulizia con l'AI era fatta sul ritaglio di prima: si toglie e un
+    messaggio dice di rifarla. La sezione e' spenta, con la frase che lo spiega, per: fotogrammi di pellicola, file arrivati
+    gia' tagliati, scansioni con CUT spento o CUT > WHOLE, grezza che non c'e' piu'.
+    Limite: gira il contenuto dentro il suo ritaglio, come il cut lab; gli angoli che restano scoperti sono trasparenti.
+    Provato con strumenti/prova_dritto_edit.py (82 controlli) su stampe vere a 600 dpi. Non provato su uno scanner vero.
+  - BIANCO NEUTRO (esperto.cerca_neutro, core._bianco_neutro, film.bianco_neutro): si clicca qualcosa che era bianco o grigio e
+    SCN sposta temperatura e tinta finche' quel punto non ha piu' dominante, misurandolo alla fine di tutta la catena. Sulla
+    pellicola e' il tasto "neutral" accanto a IMAGE, sull'anteprima, e vale per tutto il rullino (negativi a colori e
+    diapositive); in EDIT e' "pick neutral white", per le stampe e per le foto e i fotogrammi gia' fatti (niente si scrive finche'
+    non si preme APPLY). Se il punto e' bruciato, troppo scuro, fuori dalla foto, o se la foto e' in bianco e nero, lo dice e non
+    cambia niente. Una dominante troppo forte per i cursori viene ridotta (in EDIT il resto lo fanno i livelli), e lo dice.
+    NON BUTTA MAI IL RESTO DELLA FOTO SUL COLORE OPPOSTO (esperto.freno): in una stampa vecchia la carta e' piu' ingiallita
+    dell'immagine, e rendere neutra la carta faceva diventare blu ombre e mezzi toni (visto su stampe vere: temperatura a -99).
+    Prima di proporre la correzione SCN guarda ombre, mezzi toni e luci della foto intera: se una fascia finirebbe oltre il
+    neutro dal lato opposto, tiene la parte di correzione che non lo fa e lo dice ("LESS COLOUR CAST · ANY MORE WOULD TINT THE
+    SHADOWS"); una dominante vera, uguale in tutti i toni, si toglie tutta. Lo stesso sull'anteprima della pellicola.
+    Provato con strumenti/prova_esperto.py, prova_neutro.py e prova_bianco_ui.py: 13 stampe vere in bianco e nero ingiallite,
+    102 clic (cielo, bordo, grigio, scuro): senza freno 62 portavano una fascia oltre il neutro, col freno nessuno; dominanti
+    uniformi aggiunte dal programma a foto vere; sull'anteprima il risultato e' confrontato con tutte le 1681 coppie di cursori.
+    La pellicola solo con negativi e diapositive simulati: non ancora provato su un rullino vero.
+  - ANIMATION, ALIGN: dice a che foglio e' ("aligning · 4 of 24"), si puo' fermare con "stop", non blocca piu' la finestra e
+    ci mette meno della meta' (24 fogli a 300 dpi sulla macchina di prova: da 80 a 36 secondi, da 26 a 4 se i contorni ci sono
+    gia'). Il risultato e' lo stesso di prima, fino all'ultima cifra. Provato con strumenti/prova_allinea.py.
+  - ANIMATION, PLAY SUBITO DOPO ALIGN mostrava i disegni di prima: ora aspetta le immagini giuste e lo dice. Lo stesso per la
+    striscia dei fotogrammi e per l'anteprima di EXPORT. Un foglio bianco trovato intero su coperchio bianco non ha piu' il "!".
+    Un fotogramma scansionato DOPO Align non e' allineato: va premuto di nuovo ALIGN.
+  - DOVE VENGONO SALVATE LE SCANSIONI (segnalazione di un utente): in SETTINGS, sotto "saved files", c'e' adesso la cartella
+    dell'archivio, con CHOOSE FOLDER e STANDARD. E' la stessa di FOLDER > archive. Sotto la cartella dei modelli una riga dice
+    che quella serve solo ai modelli AI e che le scansioni non finiscono li'. Provato con strumenti/prova_impostazioni.py.
+  - UN'ANTEPRIMA SENZA FOTO NON RESTA PIU' MUTA NEL REGISTRO: log.txt dice perche' SCN aspetta (troppo nero, nessuna foto
+    riconosciuta, un riquadro grande quasi come il vetro) e, con STOP, quante foto erano finite. Provato con prova_silenzio.py.
+  - FOLDER: un file salvato di nuovo in inbox con lo stesso nome viene ripreso (prima era ignorato fino al riavvio).
+  - IL REGISTRO DICE CHE COSA E' STATO CAMBIATO: lo scanner scelto, taglio, FILE, DUST, RESTORE, supporto, modo, colore. Una riga
+    corta, solo quando cambia davvero. Senza scanner scelto dice che cosa vedono WIA, TWAIN e il driver universale.
+  - MAC E LINUX NON PROVANO PIU' IL DRIVER DI WINDOWS (segnalazione da un Mac): si parte dal driver del sistema, niente riavvio
+    del servizio scanner, niente ponte TWAIN a 32 bit. Provato con strumenti/prova_sistemi.py (Mac, Linux e Windows simulati).
+  - "ACCESSO NEGATO" DA WINDOWS O DAL DRIVER (segnalazione di un utente): una sola prova, nessun riavvio del servizio e nessuna
+    richiesta di amministratore ripetuta; SCN prova l'altro driver dello stesso scanner, se c'e', poi dice che cosa fare.
+  - LO SCANNER DICE CHE NON HA ABBASTANZA MEMORIA (segnalazione da un Mac): la stessa richiesta non viene ripetuta cinque volte.
+    Uno scanner WSD si prova con il suo eSCL; se no SCN scende a una risoluzione piu' bassa che lo scanner dichiara (mai sotto
+    150 dpi) e lo scrive: la foto porta i suoi dpi veri. Provato con strumenti/prova_rifiuti.py, senza scanner veri.
+  - LETTURA DEI RETRI: un file tolto o rinominato nel frattempo si salta con una riga, senza errore nel registro.
+  - LA RICHIESTA DI AMMINISTRATORE NON TORNA PIU' A RIPETIZIONE (segnalazione di un utente): il servizio scanner di Windows si
+    riavvia al massimo una volta per lavoro; se non basta SCN aspetta, riprova senza toccarlo, prova l'altro driver e poi dice che
+    cosa fare. Uno scanner che Windows elenca ma non raggiunge ("non online") viene detto "non trovato", non "occupato".
+  - MAC E LINUX: uno scanner che non risponde si prova tre volte (9 secondi di attesa in tutto, prima 35) e il messaggio finale non
+    parla piu' di riavvii ne' di driver TWAIN.
+  - MAC, SCANNER CHE macOS NON APRE IN TEMPO (segnalazione da un Mac): SCN chiude la sessione che aveva chiesto e riprova una volta,
+    poi dice che cosa fare; il registro dice se macOS non l'ha mai aperta o se lo scanner non ha risposto. Provato con
+    strumenti/prova_sessione.py, senza un Mac vero.
+  - CHIUSURA IMPROVVISA: se la volta prima SCN non si e' chiuso da solo, all'avvio il registro lo dice, con l'ora dell'ultima riga.
+  - CUT > WHOLE (richiesta di un utente): per un foglio grande come il vetro. Tutto il vetro in una sola immagine, raddrizzata,
+    senza tagliare niente. L'angolo si misura sui bordi della carta o sulle righe stampate; se non e' sicuro la scansione resta
+    com'e' e SCN lo dice. L'immagine cresce un poco perche' non si perda niente; i triangoli agli angoli hanno un solo colore
+    piatto misurato su quella scansione. Il taglio di sempre non cambia: stessi riquadri e stessi pixel su 22 prove con scansioni
+    vere. Provato con strumenti/prova_dritto.py su stampe, cartoline e ritagli veri; non ancora su una pagina A4 intera.
+  - EDIT, NOISE AND SHARPNESS: il riquadro al 100% si riempie appena si apre la sezione (restava nero finche' non si muoveva qualcosa).
+  - EDIT, FILM LOOK: le miniature dei 66 film arrivano tutte insieme in un attimo (su una foto grande aspettavano polvere e
+    restauro: da 5-8 secondi a meno di uno sulla macchina di prova) e riaprire l'elenco sulla stessa foto e' immediato.
+  - EDIT: tolto il tasto show / hide changes (la sua mappa colorava tutta la foto di giallo). Il prima / dopo con \ resta, e non
+    smette piu' di rispondere dopo aver mosso un cursore (con lui 1 2 3, Spazio ed Esc).
+  - EDIT PIU' VELOCE: la foto segue il cursore mentre lo trascini, le sezioni si aprono subito. I file salvati sono identici a
+    prima, byte per byte (69 salvataggi confrontati). Corretti: la risposta di una foto che finiva sulla successiva, "apply"
+    premuto subito dopo "auto" o un contagocce che salvava senza, "remove speck" muto con DUST spento.
+  - CUT OFF A 48 BIT: restano i 16 bit della passata (prima si salvavano solo gli 8 bit, con una riga nel registro). Provata
+    la regola con strumenti/prova_export16.py, non con una passata vera a 48 bit.
+  - REPORT: nome ed e-mail sono due campi; senza un indirizzo il modulo dice che non potremo rispondere (il report parte lo stesso).
+  - IL FILE DI AVVIO NON SI RIEMPIE PIU' DI ERRORI a ogni connessione chiusa dalla finestra (segnalazione da un Mac).
+  - MAC E LINUX: una copia di SCN rimasta bloccata sulla porta viene chiusa (li' si usavano i comandi di Windows, senza effetto).
+
 NOVITA' 5.33 · ANIMATION, PRESET DI RITOCCO, RULLINI E LUT, ETICHETTE E DATI NEL LOG, RISOLUZIONE VERA
   - ANIMATION (animazione.py, animout.py, animatte.py): una scheda nuova tra PHOTOS · FILM e DOCUMENTS. Ogni scansione e' un
     fotogramma. PREVIEW mostra il vetro e ci si mette sopra il CAMPO, il rettangolo che diventa il fotogramma: da li' SCAN FRAME
@@ -97,6 +252,10 @@ NOVITA' 5.33 · ANIMATION, PRESET DI RITOCCO, RULLINI E LUT, ETICHETTE E DATI NE
     35 gradi (prima 6,5), senza perdere gli angoli e tenendo la misura della pagina quando ci sta. Il bordo scuro del vetro, che in
     certi scanner si vede, non blocca piu' il raddrizzamento e non resta di traverso. Vale solo per i documenti, non per le foto.
     Provato con strumenti/prova_inclinazione.py e su 248 scansioni vere: nessuna pagina dritta girata per sbaglio.
+  - OUTPUT CON CENTINAIA DI FOTO: scorre fluido, e la colonna non torna piu' in cima dopo una cancellazione, un annulla o un RECUT.
+  - LABORATORIO DI TAGLIO: provare una forma dopo l'altra e' piu' veloce (il taglio automatico non si ripete ogni volta), e il
+    taglio preciso arriva sempre: dopo aver ricaricato la finestra col laboratorio aperto poteva restare su "fast preview".
+  - UN FILE TRASCINATO IN SCN CHE NON ARRIVA INTERO (finestra ricaricata, collegamento perso) viene rifiutato, non salvato a meta'.
 
 NOVITA' 5.32 · INSTANT, LIVELLI E CURVE, SCANNER CONDIVISO, AGGIORNAMENTO CON UN CLIC, MACOS 13
   - INSTANT, il tasto nuovo in CUT, staccato accanto a on / off / torn: Polaroid 600 / SX-70 / i-Type, Round Frame, Go,

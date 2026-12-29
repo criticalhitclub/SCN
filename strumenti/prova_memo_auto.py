@@ -1,7 +1,7 @@
 """SCN - (5.33) IL TAGLIO DI AUTO GIA' FATTO NON SI RIFA'. Un tipo scelto a mano si confronta con AUTO: provando piu' tipi sulla stessa
 foto AUTO si fa una volta sola, e ogni taglio resta identico (pixel, alfa, angolo) a quello fatto da capo. Solo immagini disegnate."""
 import os, sys, hashlib
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
+from dove import PROG as HERE; sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 import numpy as np, cv2, engine
 KO = []
 def ok(t, v):

@@ -7,7 +7,7 @@ prova tutto quello che non deve funzionare: codici sbagliati, richieste rotte, e
 mai, e un "server" abbinato ma cattivo che risponde cose senza senso."""
 import os, re, ssl, sys, json, time, zlib, socket, struct, shutil, tempfile, threading, subprocess
 
-PROG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG   # (5.34)
 sys.path.insert(0, PROG)
 OK, NO = [], []
 

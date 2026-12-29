@@ -5,7 +5,7 @@ normale (non tirata ne' sottoesposta), e li riduce da 144 a 36 passi per lato: H
 
   python strumenti/fai_rullini.py CARTELLA_HaldCLUT"""
 import os, sys
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
+from dove import PROG as ROOT; sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
 import numpy as np, cv2, lut
 S = {'negative': ['Kodak/Kodak Portra 160 2=Kodak Portra 160', 'Kodak/Kodak Portra 160 NC 2=Kodak Portra 160 NC', 'Kodak/Kodak Portra 160 VC 2=Kodak Portra 160 VC', 'Kodak/Kodak Portra 400 2=Kodak Portra 400',
                   'Kodak/Kodak Portra 400 NC 2=Kodak Portra 400 NC', 'Kodak/Kodak Portra 400 VC 2=Kodak Portra 400 VC', 'Kodak/Kodak Portra 800 2=Kodak Portra 800', 'Kodak/Kodak Ektar 100', 'Kodak/Kodak Elite Color 200',

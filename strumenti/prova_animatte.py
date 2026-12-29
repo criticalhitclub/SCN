@@ -2,8 +2,8 @@
     python strumenti/prova_animatte.py [cartella con le stampe vere: *.png a 600 dpi e vetro.png] [--tempi]
 Senza cartella le stampe si disegnano. Con --tempi misura anche tempo e memoria di un A4 a 100, 150, 200 e 300 dpi."""
 import os, sys, glob, time, subprocess
-RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, RADICE)
+from dove import PROG   # (5.34)
+sys.path.insert(0, PROG)
 import numpy as np, cv2
 import animatte as A
 
@@ -220,6 +220,30 @@ def main():
     if cart and os.path.exists(os.path.join(cart, 'vetro.png')):
         al, i = A.sagoma(leggi(os.path.join(cart, 'vetro.png')), 99.9998)
         dice('the real glass: 8 prints', i['oggetti'] == 8 and .60 < i['coperto'] < .64, '%s' % i)
+    # (5.34) un disegno a pennarello quasi quadrato con gli angoli tondi e un buco in mezzo: tagliato giusto, quindi niente segno rosso; con un pezzo di carta chiara in un angolo il dubbio resta
+    def segno_(carta=0):
+        im = np.full((340, 340, 3), 251, np.float32); m = np.zeros((340, 340), np.uint8); cv2.rectangle(m, (30, 90), (310, 250), 1, -1); cv2.rectangle(m, (90, 30), (310, 310), 1, -1)
+        for c in ((90, 90), (90, 250)): cv2.circle(m, c, 60, 1, -1)
+        cv2.fillPoly(m, [np.int32([[310, 105], [250, 170], [310, 235]])], 0); cv2.fillPoly(m, [np.int32([[170, 110], [188, 152], [230, 170], [188, 188], [170, 230], [152, 188], [110, 170], [152, 152]])], 0)
+        if carta: cv2.rectangle(im, (29, 29), (120, 120), (251 - carta,) * 3, -1)
+        t = np.random.default_rng(3).normal(0, 14, (340, 340)).astype(np.float32); im[m > 0] = np.float32([150, 60, 50]) + cv2.GaussianBlur(t, (9, 9), 0)[m > 0, None]
+        return (cv2.GaussianBlur(im, (0, 0), .8) + np.random.default_rng(4).normal(0, .7, im.shape)).clip(0, 255).astype(np.uint8), m
+    for z in (1, 2):
+        im, m = segno_(); im, m = (cv2.resize(im, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC), cv2.resize(m, None, fx=z, fy=z, interpolation=cv2.INTER_NEAREST)) if z > 1 else (im, m); al, i = A.sagoma(im, DPI * z)
+        dice('a round-cornered marker drawing, %d dpi: sure, the hole is a hole' % (DPI * z), i['sicuro'] and ((al > 127) != (m > 0)).mean() < .01 and al[170 * z, 170 * z] == 0, '%s' % i)
+    al, i = A.sagoma(segno_(9)[0], DPI); dice('the same with a corner of pale paper: SCN keeps it, or says it is not sure', not i['sicuro'] or (al[40:60, 40:60] > 127).all(), '%s' % i)
+    veri = [os.path.join('/tmp/griglia3', 'foglio%d.png' % i) for i in (1, 2, 3)]
+    if all(map(os.path.isfile, veri)):
+        import griglia as GR, registro as RG
+        for z in (1, 4):
+            no = []; stella = []
+            for n, f in enumerate(veri):
+                s_ = leggi(f); s_ = cv2.resize(s_, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC) if z > 1 else s_; t = GR.trova(s_, DPI * z); dove, c, g, _ = RG.posa(s_, DPI * z, t['campo'], t['g']); mis = GR.cella(c, g)
+                for j, q in enumerate(dove):
+                    b, d = RG.taglia(s_, DPI * z, q, mis, [int(v * DPI * z / 50.8) * 2 for v in mis], (250, 250, 250)); b = cv2.resize(b, None, fx=300 / d, fy=300 / d, interpolation=cv2.INTER_AREA) if d > 300 else b; al, i = A.sagoma(b, min(d, 300)); k = 12 * n + j + 1
+                    if not i['sicuro']: no.append(k)
+                    if 17 <= k <= 28 and (al[al.shape[0] * 9 // 20:al.shape[0] * 11 // 20, al.shape[1] * 9 // 20:al.shape[1] * 11 // 20] < 128).mean() < .5: stella.append(k)
+            dice('36 real drawings at %d dpi: no red mark, the star in the middle is open in all twelve' % (DPI * z), not no and not stella, 'marked %s, closed %s' % (no, stella))
     if '--tempi' in sys.argv:
         for d in (100, 150, 200, 300):
             q = subprocess.run([sys.executable, os.path.abspath(__file__), '--a4=%d' % d], capture_output=True, text=True).stdout.split()

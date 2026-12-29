@@ -4,7 +4,7 @@ Foto finte in una cartella provvisoria. "Occupato" = quello che fa Windows quand
 
   python strumenti/prova_dati.py      esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, builtins
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TMP = tempfile.mkdtemp(prefix='scn_dati_')
+from dove import PROG as ROOT; TMP = tempfile.mkdtemp(prefix='scn_dati_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
 import core, iptc, ritocco

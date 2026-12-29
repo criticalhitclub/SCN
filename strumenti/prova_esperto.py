@@ -4,9 +4,9 @@ Immagini finte fatte qui, nessuna foto vera. Il programma si copia in una cartel
 di chi lo lancia non si tocca. Controlla i conti di esperto.py, i comandi della pellicola rifatti dopo la scansione
 (film.ritocca) contro la conversione vera, e che ogni foto e ogni fotogramma tornino com'erano, byte per byte.
 
-  python strumenti/prova_esperto.py        esce con 1 se una prova non passa"""
+  python strumenti/prova_esperto.py        esce con 1 se una prova non passa (con un nome, per esempio pellicola, solo quella parte)"""
 import sys, os, glob, shutil, tempfile, hashlib, json, re
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG as ROOT   # (5.34)
 TMP = tempfile.mkdtemp(prefix='scn_esperto_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
@@ -177,16 +177,81 @@ def prova_stampa_file():
     n = 'CS_0004'; final = stampa(n, 10); jo = os.path.join(core.DIR_ORIG, n + '.json'); p = zero(n); p['polvere'] = True; p['esperto'].update(ESP); core.rest_apply(n, p); r = core.recut_apply(n); j = json.load(open(jo))
     ok('scontorno rifatto, con la polvere: la polvere resta, esperto no', r.get('ok') and 'polvere' in j['info'] and 'esperto' not in j['params'] and 'expert' not in j['summary'], j['summary'])
 
-
 def prova_spenta():
     print('5. pannello aperto senza toccare niente: come nella 5.31')
     n = 'CS_0005'; stampa(n, 11); p = core.rest_params(n); ok('nessuna voce nuova nei parametri', 'esperto' not in p)
-    t = core.rest_try(n, {'polvere': True, 'esperto': None}, 800); ok('nessuna voce nuova nell\'anteprima', set(t) == {'ok', 'img', 'params', 'hist', 'mappa', 'punti', 'tenuti', 'aggiunti', 'size', 'dpi', 'info', 'summary', 'secs'} and 'esperto' not in t['params'])
+    t = core.rest_try(n, {'polvere': True, 'esperto': None}, 800); ok('nessuna voce nuova nell\'anteprima', set(t) == {'ok', 'img', 'params', 'hist', 'punti', 'tenuti', 'aggiunti', 'size', 'dpi', 'info', 'summary', 'secs'} and 'esperto' not in t['params'])
+
+
+# ---------------------------------------------------------------- 6. il bianco neutro (5.34); il freno, sulle scansioni vere: prova_neutro.py
+def croma(rgb, bgr=False): return float(np.hypot(*cv2.cvtColor(np.float32(rgb).reshape(1, 1, 3), cv2.COLOR_BGR2LAB if bgr else cv2.COLOR_RGB2LAB)[0, 0, 1:]))
+
+
+def al_punto(n, p, x, y):
+    """il colore che il punto ha nel file intero reso con p (non nell'anteprima) -> croma"""
+    r = core.rest_render(n, p)[0]; H, W = r.shape[:2]; X, Y = int(x * W), int(y * H); r = r[Y - 6:Y + 7, X - 6:X + 7].astype(np.float32) / (65535 if r.dtype == np.uint16 else 255); return croma(r.mean((0, 1)), True)
+
+
+def prova_bianco():
+    print('6. il bianco neutro in EDIT'); G = (.5, .5); os.makedirs(core.DIR_PRONTE, exist_ok=True); vuole = lambda n, p, x, y: core.rest_try(n, json.loads(json.dumps(p)), 1000, {'azione': 'bianco_neutro', 'x': x, 'y': y})
+    def salva(n, da=(0, 0), grigi=()):
+        lab = cv2.cvtColor(scena(900, 1200, 4) * .6 + .15, cv2.COLOR_BGR2LAB); lab[390:510, 540:660] = (62, 0, 0); lab[..., 1:] += np.float32(da); g = (np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2BGR), 0, 1) * 255 + .5).astype(np.uint8); a = np.full(g.shape[:2], 255, np.uint8); a[:200, :200] = 0
+        for (y, x), v in grigi: g[y:y + 80, x:x + 80] = v
+        engine.save_png(os.path.join(core.DIR_PRONTE, n + '.png'), g, a, 300)
+    for k, (cosa, da, livelli) in enumerate((('gialla', (3, 12), False), ('verde', (-10, 4), False), ('blu', (2, -13), False), ('fortissima: cursori a fondo corsa, il resto ai livelli', (-6, 40), True))):
+        n = f'CS_{61 + k:04d}'; salva(n, da); r = vuole(n, zero(n), *G); m, q = r['msg'], r['params']; c = al_punto(n, q, *G)
+        ok(f'stampa con dominante {cosa}: il punto e\' neutro nel file', m[0] == 'neutro' and m[1] > 9 and c < .9 and (q['esperto']['livelli'] != esperto.base()['livelli']) == livelli and all(abs(q['reg'][z]) <= 99 and abs(q['reg'][z] * 10 - round(q['reg'][z] * 10)) < 1e-6 for z in ('temp', 'tinta')), f'{m} nel file {c:.2f} · temp {q["reg"]["temp"]} tint {q["reg"]["tinta"]}')
+        h = vuole(n, q, *G); ok('... e un secondo clic non sposta niente', h['params'] == q, h['msg'])
+    salva('CS_0065', (3, 12)); p = zero('CS_0065'); p['reg'].update(espo=.4, contrasto=20, sat=30); p['esperto'].update(curve={**esperto.base()['curve'], 'r': [[0, 0], [128, 140], [255, 255]]}, rumore=40, nitidezza=80); r = vuole('CS_0065', p, *G); c = al_punto('CS_0065', r['params'], *G)
+    ok('con luce, saturazione e una curva: si misura alla fine della catena', r['msg'][0] == 'neutro' and c < .9 and {k: v for k, v in r['params']['reg'].items() if k not in ('temp', 'tinta')} == {k: v for k, v in p['reg'].items() if k not in ('temp', 'tinta')} and r['params']['esperto']['nitidezza'] == 80, f'{r["msg"]} nel file {c:.2f}')
+    n = 'CS_0066'; salva(n, (3, 12), (((600, 200), 2), ((600, 400), 255), ((600, 600), (131, 130, 130)))); p = core.rest_try(n, zero(n), 1000)['params']
+    for cosa, xy, m in (('quasi nero', (.2, .71), ('neutro_no', 'nero', 0)), ('bruciato', (.367, .71), ('neutro_no', 'bruciato', 0)), ('fuori dalla foto (trasparente)', (.05, .05), ('neutro_no', 'fuori', 0))): r = vuole(n, p, *xy); ok(f'{cosa}: rifiuto, niente cambia', r['msg'] == m and r['params'] == p, r['msg'])
+    r = vuole(n, p, .533, .71); ok('gia\' neutro: niente cambia', r['msg'][0] == 'neutro' and r['msg'][1] <= .6 and r['params'] == p, r['msg'])
+    for x, y in ((None, None), ('a', 'b'), (float('nan'), .5), (float('inf'), .5), ([1], {}), (10 ** 400, 0)): r = core.rest_try(n, p, 1000, {'azione': 'bianco_neutro', 'x': x, 'y': y}); ok(f'coordinate assurde {str(x)[:8]!r}: rifiuto, niente cambia', r['msg'] == ('neutro_no', 'fuori', 0) and r['params'] == p)
+    a, b = vuole(n, p, 9, 7), vuole(n, p, 1, 1); ok('fuori scala: si ferma al bordo', a['msg'] == b['msg'] and a['params'] == b['params'], a['msg']); g = cv2.imread(os.path.join(core.DIR_PRONTE, n + '.png'), 0); cv2.imwrite(os.path.join(core.DIR_PRONTE, 'CS_0067.png'), g); r = vuole('CS_0067', zero('CS_0067'), *G); ok('foto grigia: rifiuto', r['msg'] == ('neutro_no', 'bn', 0))
+    print('   ... e sui fotogrammi della pellicola')
+    for k, kind in enumerate(('colore', 'diapo', 'bn')):
+        n = f'R0006_{k + 1:02d}'; fotogramma(n, kind, dict(A, temp=.3, tinta=-.4)); p = zero(n); L = core._rest_load(n); g = L['g'].astype(np.float32) / 65535; lab = None if kind == 'bn' else cv2.cvtColor(cv2.GaussianBlur(g, (0, 0), 3), cv2.COLOR_BGR2LAB)
+        if kind == 'bn': r = vuole(n, p, *G); ok('bianco e nero: rifiuto, niente cambia', r['msg'] == ('neutro_no', 'bn', 0) and r['params']['esperto']['film'] == p['esperto']['film'], r['msg']); continue
+        z = np.hypot(lab[..., 1] , lab[..., 2]); z[(z < 5) | (lab[..., 0] < 40) | (lab[..., 0] > 80)] = 1e3; z[:40] = z[-40:] = 1e3; z[:, :40] = z[:, -40:] = 1e3; y, x = np.unravel_index(np.argmin(z), z.shape); xy = ((x + .5) / z.shape[1], (y + .5) / z.shape[0]); r = vuole(n, p, *xy); f, m = r['params']['esperto']['film'], r['msg']; c = al_punto(n, r['params'], *xy)
+        ok(f'{kind}: si muovono i cursori della pellicola, non quelli di COLOUR', m[0] == 'neutro' and m[1] > 4 and c < 1 and (f['temp'], f['tinta']) != (.3, -.4) and not r['params']['reg'].get('temp') and {k: f[k] for k in ('luce', 'contrasto', 'nitid')} == {k: p['esperto']['film'][k] for k in ('luce', 'contrasto', 'nitid')}, f'{m} nel file {c:.2f} · temp {f["temp"]} tint {f["tinta"]}'); h = vuole(n, r['params'], *xy); ok('... e un secondo clic non sposta niente', h['params'] == r['params'], h['msg'])
+
+
+def prova_bianco_anteprima():
+    print('7. il bianco neutro sull\'anteprima della pellicola, col server vero'); import server, threading, types, urllib.request, urllib.error
+    H = server.HUB; sv = server.Servitore(('127.0.0.1', 0), server.Handler); url = f'http://127.0.0.1:{sv.server_address[1]}/api/film_neutral'; threading.Thread(target=sv.serve_forever, daemon=True).start(); prima, F0 = (H.worker, H.film_live, H.busy), dict(core.FILM)
+    def manda(x, y, corpo=None, **t): return json.loads(urllib.request.urlopen(urllib.request.Request(url, corpo or json.dumps({'x': x, 'y': y}).encode(), {'Content-Type': 'application/json', **t}), timeout=60).read())
+    def rullo(kind, swap=False):
+        """tre fotogrammi su un porta-pellicola scuro; nel secondo tre riquadri: grigio con una dominante, pellicola quasi trasparente, pellicola quasi opaca"""
+        lin = [negativo(kind, s)[:480, :720].copy() for s in (1, 2, 3)]; md = np.median(lin[1].reshape(-1, 3), 0); lin[1][200:240, 300:340] = md * np.float32([1.05, 1, .93]); st = film.roll_stats(lin, kind, None); lin[1][30:70, 30:70] = 1 if kind != 'diapo' else 1e-4; lin[1][400:440, 30:70] = 1e-3 if kind != 'diapo' else 1
+        arr = np.full((560, 2400, 3), .02, np.float32); fr = []
+        for k, a in enumerate(lin): x = 40 + k * 780; arr[40:520, x:x + 720] = a; fr.append({'corners': [[x, 40], [x + 720, 40], [x + 720, 520], [x, 520]]})
+        arr = (np.clip(arr, 0, 1) ** (1 / 2.2) * 65535 + .5).astype(np.uint16); H.worker = types.SimpleNamespace(film={'arr': arr.byteswap() if swap else arr, 'mx': 65535.0, 'plan': {'gamma': 2.2, 'stats': st, 'kind': kind, 'frames': fr}, 'pdpi': 300}, busy=False); return lin[1], film.frame_stats(st, 1), lin[1][220, 320]
+    q = lambda x, y: ((820 + x) / 2400, (40 + y) / 560)
+    try:
+        H.busy = False; H.film_live = True
+        for kind in ('colore', 'diapo'):      # negativo a colori, diapositiva
+            for au, con, luce in ((False, 1.0, 0.0), (True, 1.0, 0.0), (True, 1.4, .3), (False, .7, -.2)):
+                core.FILM.update(luce=luce, contrasto=con, temp=0.0, tinta=0.0, autoimg=au); f, st, v = rullo(kind); M = film.measure_m(f, st), film.measure_auto(film._inner(f), st) if au else None
+                esce = lambda t, ti: croma(np.clip(film.convert_frame(np.float32(v).reshape(1, 1, 3), st, True, luce, con, m=M[0], temp=t, tint=ti, auto=M[1])[0, 0], 0, 1)); r = manda(*q(320, 220)); T = f'{kind}, tone {"per frame" if au else "whole roll"}, contrast {con}'
+                if not r.get('ok') or 'meno' in r: ok(T, False, r); continue
+                best = min((esce(a / 20, b / 20), a / 20, b / 20) for a in range(-20, 21) for b in range(-20, 21)); ok(f'{T}: il meglio che i cursori possono fare', esce(r['temp'], r['tinta']) <= best[0] + .25 and esce(0, 0) > 1, f'{esce(0, 0):.2f} -> {esce(r["temp"], r["tinta"]):.2f} (provandoli tutti {best[0]:.2f}) · temp {r["temp"]} tint {r["tinta"]} {"forte" if r.get("forte") else ""}')
+                rullo(kind, True); ok('... e coi byte in ordine contrario lo stesso', manda(*q(320, 220)) == r); rullo(kind); core.FILM.update(temp=r['temp'], tinta=r['tinta']); h = manda(*q(320, 220)); ok('... e un secondo clic non sposta niente', h['ok'] and (h['temp'], h['tinta']) == (r['temp'], r['tinta']), h)
+            core.FILM.update(luce=0.0, contrasto=1.0, temp=0.0, tinta=0.0, autoimg=False); rullo(kind); R = [manda(*q(50, 50)), manda(*q(50, 420))]; ok(f'{kind}: troppo scuro e bruciato', sorted(x.get('perche', '') for x in R) == ['bruciato', 'nero'], R)
+        f, st, v = rullo('colore'); st['off'] = np.asarray(st['off']) + [.16, 0, -.16]; r = manda(*q(320, 220)); ok('dominante oltre il fondo corsa: si ferma al limite e lo dice', r.get('ok') and abs(r['temp']) <= 1 and abs(r['tinta']) <= 1 and (r.get('forte') or 'meno' in r), r)
+        rullo('colore'); ok('fuori dai fotogrammi', all(manda(*z) == {'ok': False, 'perche': 'fuori'} for z in ((.002, .5), (.5, .01), (800 / 2400, .5)))); ok('coordinate assurde o fuori scala: "fuori", mai un errore', all(manda(x, y) == {'ok': False, 'perche': 'fuori'} for x, y in ((None, None), ('a', .5), (float('nan'), .5), (float('inf'), .5), (-.2, .5), (.5, 1.2), ([.5], {}), (10 ** 400, .5))))
+        ok('una richiesta vuota', manda(0, 0, b'{}') == {'ok': False, 'perche': 'fuori'}); rullo('bn'); ok('rullino in bianco e nero', manda(*q(320, 220)) == {'ok': False, 'perche': 'bn'})
+        try: manda(.5, .5, Origin='http://example.com'); c = 200
+        except urllib.error.HTTPError as e: c = e.code
+        ok('da un altro sito: rifiutata come le altre', c == 403, c); rullo('colore'); H.busy = True; ok('durante un lavoro', manda(*q(320, 220)) == {'ok': False, 'perche': 'occupato'}); H.busy = False; H.film_live = False; ok('senza anteprima viva', manda(*q(320, 220)) == {'ok': False, 'perche': 'anteprima'}); H.film_live = True; H.worker = types.SimpleNamespace(busy=False); ok('senza anteprima', manda(*q(320, 220)) == {'ok': False, 'perche': 'anteprima'})
+    finally: sv.shutdown(); sv.server_close(); H.worker, H.film_live, H.busy = prima; core.FILM.clear(); core.FILM.update(F0)
 
 
 if __name__ == '__main__':
     try:
-        for f in (prova_conti, prova_pellicola, prova_film_file, prova_stampa_file, prova_spenta): f()
+        SOLO = sys.argv[1] if len(sys.argv) > 1 else ''
+        for f in (prova_conti, prova_pellicola, prova_film_file, prova_stampa_file, prova_spenta, prova_bianco, prova_bianco_anteprima):
+            if SOLO in f.__name__: f()                      # senza nome: tutte
         log = os.path.join(TMP, 'log.txt'); t = open(log, encoding='utf-8').read() if os.path.exists(log) else ''
         ok('nessun errore nel registro', 'Traceback' not in t and 'Error' not in t, '' if 'Traceback' not in t else t[-1500:]); v = [l for l in t.splitlines() if TMP in l and '  archivio: ' not in l]; ok('nessun percorso nuovo nel registro', not v, v[:3] or '')      # la riga 'archivio:' c'e' da sempre
     finally:

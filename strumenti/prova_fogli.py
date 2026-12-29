@@ -3,7 +3,7 @@
 Senza scanner: un driver WIA finto (con i difetti visti nei driver veri), un TWAIN 64 finto e uno scanimage finto per SANE.
   python strumenti/prova_fogli.py        esce con 1 se una prova non passa"""
 import sys, os, stat, types, tempfile, glob
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
+from dove import PROG as ROOT; sys.path.insert(0, ROOT); sys.dont_write_bytecode = True
 TMP = tempfile.mkdtemp(prefix='scn_fogli_')
 import numpy as np, cv2
 import scanners as S

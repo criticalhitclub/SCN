@@ -7,7 +7,7 @@ profilo colore e dpi; che un master di un'altra foto non si usa; e che la pellic
 
   python strumenti/prova_export16.py        esce con 1 se una prova non passa"""
 import sys, os, glob, shutil, tempfile, json, queue
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from dove import PROG as ROOT   # (5.34)
 TMP = tempfile.mkdtemp(prefix='scn_export16_')
 for f in glob.glob(os.path.join(ROOT, '*.py')): shutil.copy(f, TMP)
 os.chdir(TMP); sys.path.insert(0, TMP); sys.dont_write_bytecode = True
@@ -122,6 +122,18 @@ def prova_pellicola():
         core.export_film(p[:-4] + '.jpg', os.path.join(TMP, 'c.tif'), 'tiff', 16); c = cv2.imdecode(np.fromfile(os.path.join(TMP, 'c.tif'), np.uint8), -1); ok('copia di FOLDER del fotogramma: identica', np.array_equal(c, t))
 
 
+def prova_taglio_spento():
+    """(5.34) CUT off con 48 bit: i 16 bit della passata restano (prima si salvavano solo gli 8 bit)"""
+    print('taglio spento a 16 bit')
+    g16, _ = stampa(11, 400, 600); g8 = (g16 >> 8).astype(np.uint8); _, _, _, last, _ = core._whole_cut(g8, 'cut off: the box as drawn on the glass').result()
+    engine.LAST_CUT.clear(); engine.LAST_CUT.update(last)
+    ok('la strada di prima qui non trova niente (per questo c\'erano solo gli 8 bit)', engine.cut_like(g16, g8, g8) is None)
+    ok('taglio spento: i 16 bit sono quelli della passata', core.sedici_intera(g16, g8, g8, last) is g16)
+    ok('una copia ritoccata degli 8 bit non vale', core.sedici_intera(g16, g8, g8.copy(), last) is None)
+    ok('un taglio vero non passa di qui', core.sedici_intera(g16, g8, g8, {'mode': 'forma', '_tr': None}) is None and core.sedici_intera(g16, g8, g8, dict(last, _tr=(np.eye(3), 0, 0))) is None)
+    ok('misure diverse: niente', core.sedici_intera(g16[:-2], g8, g8, last) is None and core.sedici_intera(None, g8, g8, last) is None)
+
+
 def prova_memoria():
     print('4. oltre 1200 dpi: la foto sta nella memoria')
     v = engine._ram_free_mb
@@ -152,7 +164,7 @@ def prova_rete():
 
 if __name__ == '__main__':
     try:
-        for f in (prova_stampe, prova_pannello, prova_pellicola, prova_memoria, prova_rete): f()
+        for f in (prova_stampe, prova_pannello, prova_pellicola, prova_taglio_spento, prova_memoria, prova_rete): f()
         log = os.path.join(TMP, 'log.txt'); t = open(log, encoding='utf-8').read() if os.path.exists(log) else ''; ok('nessun errore nel registro', 'Traceback' not in t, '' if 'Traceback' not in t else t[-1500:])
     finally:
         os.chdir(ROOT); shutil.rmtree(TMP, ignore_errors=True)

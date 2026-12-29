@@ -6,7 +6,7 @@ rumore. Di ogni oggetto si sa la carta vera: si misura quanta ne perde il taglio
   python strumenti/prova_tipi.py [cartella dove lasciare i tagli]
 """
 import sys, os, math, time
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+from dove import PROG as ROOT   # (5.34)
 sys.path.insert(0, ROOT)
 import numpy as np, cv2
 
