@@ -2949,10 +2949,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, dict(volti.public(), ok=True, running=True))
                 if act == 'stop':
                     volti.STATE['stop'] = True; return self._send(200, dict(volti.public(), ok=True))
+                if act == 'page':
+                    if volti.STATE['running']: return self._send(200, {'ok': False, 'error': 'busy'})
+                    return self._send(200, dict(ok=True, group=volti.pagina(data.get('g'), data.get('page'))))
                 if act in ('name', 'merge', 'split', 'noface', 'move', 'diversi'):
                     if volti.STATE['running']: return self._send(200, {'ok': False, 'error': 'busy'})
                     volti.act(act, data)
-                return self._send(200, dict(volti.state(), ok=True))
+                return self._send(200, dict(volti.state(data.get('pagine')), ok=True))
             elif p == '/api/pdf':
                 names = [os.path.basename(str(x)) for x in (data.get('names') or [])] or core.expand_names(data.get('range', ''))
                 if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})

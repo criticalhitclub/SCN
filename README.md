@@ -263,6 +263,8 @@ The DOCUMENTS tab treats written pages as pages, not photographs (`documenti.py`
 
 **PEOPLE** groups the faces found in your finished photos so you can sort the archive by person (`volti.py`). Two small OpenCV Zoo networks run inside OpenCV, no GPU needed: **YuNet** finds faces and landmarks, **SFace** computes a face embedding; similar embeddings are clustered into *proposals*. You give the names, merge and split groups. SCN never names anyone by itself and never searches outside your archive.
 
+Use the arrows beside a large group to review all its faces, 26 at a time. Click a face or a thumbnail in **your archive** to open the full photo.
+
 ### Labels and photo data (IPTC)
 
 **LOG** lists every scan. Select one photo or many (Ctrl, Shift, or the square next to a day for the whole day) and write their data on the right (`iptc.py`). In Output, **right-click** a photo, or several selected ones, and choose **labels and data** to open the LOG on them.
