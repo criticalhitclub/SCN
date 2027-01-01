@@ -8169,11 +8169,12 @@ def match_backs(fronts, backs):
     import itertools
     pairs = {}
     if nB <= 8 and nF <= 9:
-        bestc, bestp = 1e18, None
-        for perm in itertools.permutations(range(nF), min(nB, nF)):
-            c = sum(cost[i, perm[i]] for i in range(len(perm)))
-            if c < bestc: bestc, bestp = c, perm
-        pairs = {i: bestp[i] for i in range(len(bestp))} if bestp else {}
+        # Permuto il lato piu' numeroso, cosi' anche l'ultimo retro puo' trovare il suo fronte.
+        matrix = cost.T if nB > nF else cost
+        rows, cols = matrix.shape
+        bestp = min(itertools.permutations(range(cols), rows),
+                    key=lambda perm: sum(matrix[i, j] for i, j in enumerate(perm)))
+        pairs = {i: j for j, i in enumerate(bestp)} if nB > nF else dict(enumerate(bestp))
     else:
         used_b, used_f = set(), set()
         for idx in np.argsort(cost, axis=None):

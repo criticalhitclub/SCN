@@ -1200,30 +1200,37 @@ def just_scanned(n=16, gap_h=2.0):
 
 def candidates(back):
     fresh = just_scanned()
-    key = (back, tuple(fresh))
-    if key in _cand_cache: return _cand_cache[key]
-    bs = back_sig(back); bh, bw = bs['mask'].shape; P = engine.SIG_PX_MM; out = []
+    stamp = core.mask_stamp(os.path.join(DIR_PRONTE, back + '.png'))
+    saved = _cand_cache.get(back, {})
+    if saved.get('stamp') != stamp: saved = {}
+    bs = None if saved else back_sig(back)
+    bh, bw = saved['size'] if saved else bs['mask'].shape
+    P = engine.SIG_PX_MM
     pool = list(fresh) + [x for x in recent_fronts() if x not in fresh]
     # più tutte le foto della cartella con misure compatibili (le più simili per formato)
     extra = []
     for fn in core.folder_fronts():
         if fn in pool: continue
-        m = front_mask(fn)
-        if m is None: continue
-        fh, fw = m.shape
+        size = core.front_mask(fn, size_only=True)
+        if size is None: continue
+        fh, fw = size
         dd = min(abs(fw - bw) + abs(fh - bh), abs(fw - bh) + abs(fh - bw)) / P
         if dd <= 6: extra.append((dd, fn))
     pool += [fn for _, fn in sorted(extra)[:30]]
-    for fn in pool:
-        if fn == back: continue                                        # (5.33) una foto non e' il retro di se stessa
+    # Ricontrollo anche le forme ruotate e i retro aggiunti o tolti. Conservo le firme dei soli candidati.
+    fronts = [(fn, core.mask_source(fn), os.path.exists(os.path.join(DIR_PRONTE, LY.back_name(fn) + '.png')))
+              for fn in pool if fn != back]                             # (5.33) una foto non e' il retro di se stessa
+    if saved.get('key') == (fresh, fronts): return saved['rows']
+    if bs is None: bs = back_sig(back)
+    out = []
+    for fn, _, has_back in fronts:
         m = front_mask(fn)
         if m is None: continue
         fh, fw = m.shape
         ok_size = (abs(fw - bw) / P <= 3 and abs(fh - bh) / P <= 3) or (abs(fw - bh) / P <= 3 and abs(fh - bw) / P <= 3)
         mm, k = engine.compare_back({'mask': m}, bs) if ok_size else (1e9, 0)
         out.append(dict(front=fn, mm=None if mm >= 1e8 else round(float(mm), 3), k=int(k),
-                        has_back=os.path.exists(os.path.join(DIR_PRONTE, LY.back_name(fn) + '.png')),   # (5.03)
-                        size='%.1f × %.1f mm' % (fw / P, fh / P)))
+                        has_back=has_back, size='%.1f × %.1f mm' % (fw / P, fh / P)))
         ensure_thumb(fn)
     # prima i fronti appena scansionati (dal piu' recente), poi gli altri dal piu' simile; il piu' simile in assoluto
     # ha comunque il bollino
@@ -1233,8 +1240,7 @@ def candidates(back):
     best = min(good) if good else None
     for c in out: c['best'] = best is not None and c['mm'] == best
     out.sort(key=lambda c: (0, rank[c['front']]) if c['fresh'] else (1, c['mm'] is None, c['mm'] or 0))
-    _cand_cache[key] = out
-    _cand_cache[back] = out
+    _cand_cache[back] = dict(stamp=stamp, size=(bh, bw), key=(fresh, fronts), rows=out)
     return out
 
 def _move_set(a, b):
@@ -1372,7 +1378,7 @@ def assign_back(back, front, k):
         if os.path.exists(mini): os.remove(mini)
         make_thumb(dst, new)
         if displaced: _move_set(displaced, back)          # il vecchio retro prende il nome "da verificare"
-        mm = next((c['mm'] for c in _cand_cache.get(back, []) if c['front'] == front), None)
+        mm = next((c['mm'] for c in _cand_cache.get(back, {}).get('rows', []) if c['front'] == front), None)
         note = (f'matched by hand to {front}' + (f' · edge difference {mm:.2f} mm' if mm is not None else '')) if front else 'no front: set aside'
         core.registro_append([datetime.datetime.now().isoformat(timespec='seconds'), new, 'retro', '', '', '', '', '', '', k * 90, '', note + f' · previous name: {back}'])   # (5.01) nota in inglese, pezzo a se' (si traduce)
         if front:

@@ -6327,23 +6327,51 @@ def folder_fronts():
     names = [f[:-4] for f in os.listdir(DIR_PRONTE) if re.fullmatch(r'CS_\d{4}\.png', f)]
     return sorted(names, reverse=True)
 
-def front_mask(name):
-    """maschera della forma a 0,1 mm/px: dalla cartella 'forme' se c'è, altrimenti dalla trasparenza del PNG"""
-    if name in _mask_cache: return _mask_cache[name]
-    m = None
-    p = os.path.join(DIR_FORME, name + '.png')
-    if os.path.exists(p):
-        m = cv2.imdecode(np.fromfile(p, np.uint8), cv2.IMREAD_GRAYSCALE)
+def mask_stamp(path):
+    """Una forma o foto sostituita con lo stesso nome deve essere riletta."""
+    try: st = os.stat(path)
+    except FileNotFoundError: return None
+    return path, st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns
+
+
+def mask_source(name):
+    return (mask_stamp(os.path.join(DIR_FORME, name + '.png')) or
+            mask_stamp(os.path.join(DIR_PRONTE, name + '.png')))
+
+
+def front_mask(name, size_only=False):
+    """Forma a 0,1 mm/px, o sole misure (h, w) per scartare i formati incompatibili prima di decodificarli."""
+    stamp = mask_source(name)
+    if stamp is None:
+        _mask_cache.pop(name, None)
+        return None
+    cached = _mask_cache.get(name)
+    if cached and cached[0] == stamp:
+        _, m, size = cached
+        if size_only: return size
+        if m is not None or size is None: return m
+    path = stamp[0]
+    m = size = None
+    if path == os.path.join(DIR_FORME, name + '.png'):
+        if size_only:
+            try:
+                with Image.open(path) as im: size = (im.height, im.width)
+            except OSError:
+                return None                       # forma illeggibile o in corso di riscrittura, riprovo al prossimo giro
+        else:
+            m = upath.imread(path, cv2.IMREAD_GRAYSCALE)
+            if m is None: return None
     else:
-        f = os.path.join(DIR_PRONTE, name + '.png')
-        if os.path.exists(f):
-            from PIL import Image
-            im = Image.open(f); dpi = float(im.info.get('dpi', (400, 400))[0])
+        with Image.open(path) as im:
             if im.mode in ('RGBA', 'LA'):
-                a = np.array(im.getchannel('A')); s = engine.SIG_PX_MM * 25.4 / dpi
-                m = ((cv2.resize(a, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) >= 128) * 255).astype(np.uint8)
-    _mask_cache[name] = m
-    return m
+                s = engine.SIG_PX_MM * 25.4 / float(im.info.get('dpi', (400, 400))[0])
+                if size_only: size = (round(im.height * s), round(im.width * s))
+                else:
+                    a = np.array(im.getchannel('A'))
+                    m = ((cv2.resize(a, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) >= 128) * 255).astype(np.uint8)
+    if m is not None: size = m.shape
+    _mask_cache[name] = (stamp, m, size)
+    return size if size_only else m
 
 
 def open_path(p):
