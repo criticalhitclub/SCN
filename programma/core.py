@@ -356,14 +356,18 @@ def _pdf_image_size(data, end, w, h):
 
 
 def pdf_images(path):
+    """Interfaccia per chi chiede la lista delle immagini del PDF."""
+    with open(path, 'rb') as fh: return list(_pdf_pages(fh.read(), os.path.basename(path)))
+
+
+def _pdf_pages(data, name, *, strict=False):
     """(4.24) le immagini dentro un PDF di scansioni (una per pagina, come le fanno scanner e multifunzione) ->
     [(BGR 8 bit, dpi)]. Si prendono le immagini come sono, senza ricomprimerle: JPEG (DCT), JPEG 2000, Flate RGB/grigio.
     I dpi vengono dalla pagina; se l'immagine ha i pixel non quadrati (es. 200x400 ppi) si porta tutta al dpi piu' alto."""
     import zlib
-    with open(path, 'rb') as fh: data = fh.read()
     boxes = [[float(x) for x in m.groups()] for m in re.finditer(rb'/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]', data)]
     pages = [(b[2] - b[0], b[3] - b[1]) for b in boxes if b[2] - b[0] > 10 and b[3] - b[1] > 10]
-    out = []
+    index = 0
     for m in re.finditer(rb'<<((?:(?!>>\s*stream).)*?/Subtype\s*/Image(?:(?!>>\s*stream).)*?)>>\s*stream\r?\n', data, re.S):
         d = m.group(1); st = m.end()
         num = lambda k: (lambda mm: int(mm.group(1)) if mm else None)(re.search(rb'/' + k + rb'\s+(\d+)\b(?!\s+\d+\s+R\b)', d))       # (5.32) '/Length 123 0 R' e' un rimando, non 12
@@ -379,7 +383,8 @@ def pdf_images(path):
                     pass
             elif b'/JPXDecode' in d:
                 import io
-                im = Image.open(io.BytesIO(raw)); img = cv2.cvtColor(np.array(im.convert('RGB')), cv2.COLOR_RGB2BGR)
+                with Image.open(io.BytesIO(raw)) as im:
+                    img = cv2.cvtColor(np.array(im.convert('RGB')), cv2.COLOR_RGB2BGR)
             elif b'/FlateDecode' in d:
                 bpc = num(b'BitsPerComponent') or 8
                 if bpc != 8: continue
@@ -390,11 +395,15 @@ def pdf_images(path):
                 if pr and int(pr.group(1)) >= 10: buf = _pdf_png_unfilter(buf, w, nc)
                 a = np.frombuffer(buf[:w * h * nc], np.uint8).reshape(h, w, nc) if nc == 3 else np.frombuffer(buf[:w * h], np.uint8).reshape(h, w)
                 img = cv2.cvtColor(a, cv2.COLOR_RGB2BGR) if nc == 3 else cv2.cvtColor(a, cv2.COLOR_GRAY2BGR)
+                del a, buf
+            else: continue
         except Exception:
-            log_line(f'pdf {os.path.basename(path)}: immagine {w}x{h} non letta: ' + traceback.format_exc()[-160:])
+            log_line(f'pdf {name}: immagine {w}x{h} non letta: ' + traceback.format_exc()[-160:])
             img = None
-        if img is None: continue
-        pw, ph = pages[min(len(out), len(pages) - 1)] if pages else (595.0, 842.0)
+        if img is None:
+            if strict: raise RuntimeError(f'{name}: could not read image {index + 1} in this PDF')
+            continue
+        pw, ph = pages[min(index, len(pages) - 1)] if pages else (595.0, 842.0)
         if (w > h) != (pw > ph): pw, ph = ph, pw                      # pagina girata
         # A small scan can be centered on A4 without filling the page.
         pw, ph = _pdf_image_size(data, en, w, h) or (pw, ph)
@@ -406,8 +415,40 @@ def pdf_images(path):
         dpi = float(dx)
         near = min([75, 100, 150, 200, 240, 300, 400, 600, 800, 1200, 1600, 2400, 3200, 4800], key=lambda v: abs(v - dpi))
         if abs(near - dpi) < 0.04 * near: dpi = float(near)
-        out.append((img, dpi))
-    return out
+        index += 1
+        yield img, dpi
+
+
+def _drop_pdf(path, data, name):
+    """Scrive una pagina per volta. Solo a lavoro finito le mette in coda, in ordine."""
+    import tempfile
+    pagine, info, outs = [], [], []
+    with tempfile.TemporaryDirectory(dir=DIR_DROP, prefix='.pdf-', ignore_cleanup_errors=True) as tmp:
+        for img, dpi in _pdf_pages(data, name, strict=True):
+            h, w = img.shape[:2]
+            if len(info) < 4: info.append(f'{w}x{h} a {int(dpi)} dpi')
+            p = os.path.join(tmp, f'{len(pagine) + 1}.png')
+            Image.frombytes('RGB', (w, h), img, 'raw', 'BGR').save(p, dpi=(dpi, dpi))
+            pagine.append(p)
+            del img
+        os.makedirs(DIR_ARRIVO_FATTE, exist_ok=True)
+        cifre = max(2, len(str(len(pagine))))  # ordine anche al riavvio, oltre 99 pagine
+        with _PAG_LOCK:
+            via = _posto_libero(os.path.join(DIR_ARRIVO_FATTE, os.path.basename(path)))
+            try:
+                for i, p in enumerate(pagine, 1):
+                    suf = f'_pag{i:0{cifre}d}' if len(pagine) > 1 else ''
+                    outs.append(_posto_libero(path[:-4] + suf + '.png'))
+                    os.replace(p, outs[-1])
+                os.replace(path, via)
+            except Exception:
+                for f in outs + [via]:
+                    try: os.remove(f)
+                    except OSError: log_line('PDF: ' + traceback.format_exc()[-200:])
+                raise
+    if not outs: raise RuntimeError(f'{name}: no scanned image inside this PDF')
+    log_line(f'trascinato {name}: {len(outs)} immagini dal PDF ({", ".join(info)})')
+    return outs
 
 
 def save_drop(name, data):
@@ -420,25 +461,13 @@ def save_drop(name, data):
     p = os.path.join(DIR_DROP, f'_drop_{stamp}_{stem}{ext}')
     with open(p, 'xb') as fh: fh.write(data)
     if ext != '.pdf': return _split_pages(p, all_pages=True) or [p]      # (5.33) TIFF, GIF e WebP a piu' pagine: tutte, in ordine (di sickn33, #10)
-    ims = pdf_images(p)
-    if not ims:
-        os.replace(p, os.path.join(DIR_ARRIVO_FATTE, os.path.basename(p)))
-        raise RuntimeError(f'{base}: no scanned image inside this PDF')
-    outs = []
-    for i, (img, dpi) in enumerate(ims, 1):
-        q = os.path.join(DIR_DROP, f'_drop_{stamp}_{stem}' + (f'_pag{i:02d}' if len(ims) > 1 else '') + '.png')
-        ok, buf = cv2.imencode('.png', img)
-        Image.open(__import__('io').BytesIO(buf.tobytes())).save(q, dpi=(dpi, dpi))
-        outs.append(q)
-    os.makedirs(DIR_ARRIVO_FATTE, exist_ok=True)
-    os.replace(p, os.path.join(DIR_ARRIVO_FATTE, os.path.basename(p)))
-    log_line(f'trascinato {base}: {len(outs)} immagini dal PDF ({", ".join("%dx%d a %d dpi" % (im.shape[1], im.shape[0], d) for im, d in ims[:4])})')
-    return outs
+    return _drop_pdf(p, data, base)
 
 
 def pending_drops():
-    try: fs = [os.path.join(DIR_DROP, f) for f in os.listdir(DIR_DROP) if f.lower().endswith(IMG_EXT)]
-    except OSError: return []
+    with _PAG_LOCK:
+        try: fs = [os.path.join(DIR_DROP, f) for f in os.listdir(DIR_DROP) if f.lower().endswith(IMG_EXT)]
+        except OSError: return []
     return sorted(fs, key=lambda f: os.path.basename(f))
 
 
