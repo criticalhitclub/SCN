@@ -170,23 +170,27 @@ def _sposta(a, b):
 def cancella(nomi):
     """-> (nomi spostati, [(nome, perche' no)]). Il giro intero e' UNA cartella: UNDO rimette tutto insieme"""
     c = _core(); nomi = list(dict.fromkeys(n for n in nomi if valido(n))); fatti = []; no = []
-    with _L:
+    import copie
+    with copie._GIRO, _L:
         g = os.path.join(cartella(), time.strftime('%Y%m%d_%H%M%S')); i = 1
         g0 = g
         while os.path.exists(g): i += 1; g = f'{g0}_{i:02d}'
         os.makedirs(g); e = {'quando': time.strftime('%Y-%m-%dT%H:%M:%S'), 'nomi': [], 'file': [], 'dati': {}}; ep = os.path.join(g, 'elenco.json')
+        e['id_copie'] = str(time.time_ns())   # la cartella può essere riusata dopo "delete for good"
         for n in nomi:
             with c.FILE_LOCK:
                 ff = file_di(n)
                 if not _finiti(ff): no.append((n, 'missing')); continue
                 e['nomi'].append(n); e['file'] += ff; _scrivi(ep, e); mossi = []
+                tutti = [n] + ([] if LY.is_back(n) else sorted({os.path.splitext(os.path.basename(f))[0] for f in _finiti(ff)} - {n}))
                 try:
+                    copie.conserva(tutti, e['id_copie'])
                     for f in ff: _sposta(os.path.join(c.OUT, f), os.path.join(g, 'file', f)); mossi.append(f)
                 except OSError as x:
                     for f in mossi: _sposta(os.path.join(g, 'file', f), os.path.join(c.OUT, f))
+                    copie.riattacca(tutti, e['id_copie'])
                     e['nomi'].remove(n); e['file'] = [f for f in e['file'] if f not in ff]; _scrivi(ep, e)
                     c.log_line(f'cestino: {n} resta dov\'era: {x}'); no.append((n, 'open')); continue
-            tutti = [n] + ([] if LY.is_back(n) else sorted({os.path.splitext(os.path.basename(f))[0] for f in _finiti(ff)} - {n}))
             def segna(o):
                 for k, v in o.items():
                     if k == 'facce':
@@ -208,7 +212,8 @@ def _giri():
 def rimetti():
     """l'ultimo giro torna al suo posto -> (nomi tornati, nomi occupati da un'altra foto)"""
     c = _core()
-    with _L:
+    import copie
+    with copie._GIRO, _L:
         gg = _giri()
         if not gg: return [], []
         g = os.path.join(cartella(), gg[-1]); ep = os.path.join(g, 'elenco.json'); e = _json(ep, {}); A = lambda f: os.path.join(g, 'file', f); B = lambda f: os.path.join(c.OUT, f)
@@ -224,6 +229,9 @@ def rimetti():
         _riattacca({k: v if k == 'facce' else via(v) for k, v in (e.get('dati') or {}).items()})
         if occ: e.update(nomi=occ, file=[f for f in e['file'] if os.path.isfile(A(f))], dati={}); _scrivi(ep, e)
         else: shutil.rmtree(g, ignore_errors=True)
+        if e.get('id_copie'):
+            tornate = {os.path.splitext(os.path.basename(f))[0] for f in _finiti(ff)}
+            copie.riattacca(sorted(tornate), e['id_copie'])
     c.log_line(f'rimesse {len(ok)} foto cancellate' + (f', {len(occ)} no: il numero ora e\' di un\'altra foto' if occ else ''))
     return ok, occ
 

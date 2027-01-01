@@ -361,19 +361,42 @@ def _togli_tmp(p):
         except OSError: pass
 
 
+def conserva(nomi, giro, annulla=False):
+    """Dal cestino, con _GIRO preso. Prima che il numero torni libero, sgancia tutte le sue copie, anche su dischi staccati."""
+    g = _tec('folder_index.log')
+    f = _tec('folder_index.json')
+    if not nomi or not any(os.path.exists(p) for p in (f, f + '.prima', g)): return
+    if not annulla and leggi()['togli']: return
+    with open(g, 'a', encoding='utf-8') as fh:
+        # Anche se il giro precedente si e' interrotto a meta' riga, questa resta intera.
+        m = dict(op='conserva', r='', nomi=nomi, giro=giro, annulla=annulla)
+        fh.write('\n' + json.dumps(m) + '\n')
+        fh.flush(); os.fsync(fh.fileno())
+
+
+def riattacca(nomi, giro):
+    # Se il giornale e' pieno la copia resta separata, ma l'originale deve tornare al suo posto.
+    try: conserva(nomi, giro, annulla=True)
+    except OSError as x: _core().log_line(f'cestino: copie non riagganciate: {x}')
+
+
 def riprendi(tutto, path):
     """il giro di prima si e' interrotto: dal giornale, com'e' andata davvero ogni mossa. -> righe di dischi che adesso non ci sono (si tengono)"""
-    try:
-        with open(path, encoding='utf-8') as fh: rr = fh.read().split('\n')
-    except (OSError, UnicodeError): return []
-    resta = []
+    # Una riga troncata (anche a meta' carattere UTF-8) non invalida le altre. Se il giornale non si legge, fermarsi.
+    with open(path, 'rb') as fh: rr = fh.read().split(b'\n')
+    resta = []; cambi = {}
     for l in rr:
         try: m = json.loads(l); rad, op = m['r'], m['op']
         except (ValueError, KeyError, TypeError): continue     # l'ultima riga puo' essere a meta'
+        if op == 'conserva':
+            for n in m['nomi']:
+                pref = '@' + m['giro'] + ':'
+                cambi.setdefault(n, []).append((pref, '') if m['annulla'] else ('', pref))
+            continue
         ix = tutto.setdefault(_norm(rad), {}); q = m.get('q')
         if op == 'fatto': ix[q] = m['v']; continue
         if op == 'scorda': ix.pop(q, None); continue
-        if not os.path.isdir(rad): resta.append(l); continue
+        if not os.path.isdir(rad): resta.append(l.decode('utf-8')); continue
         if op == 'tmp': _togli_tmp(_P(rad, m['f']))
         elif op == 'muovi' and q in ix:
             da, a = _P(rad, m['da']), _P(rad, m['a'])
@@ -385,6 +408,18 @@ def riprendi(tutto, path):
             if _nostra(a, m['v'], True): ix[q] = m['v']
             _togli_tmp(t)
         elif op == 'via' and q in ix and not os.path.lexists(_P(rad, m['f'])): ix.pop(q)
+    if cambi:
+        # Una copia conservata occupa ancora il suo nome, anche se la prossima foto e' identica.
+        # Solo UNDO dello stesso giro puo' riattaccarla a quel numero.
+        for ix in tutto.values():
+            for q in list(ix):
+                chiave = q.rsplit(':', 1)[-1]; nuova = q
+                for da, a in cambi.get(chiave.split('|')[0], ()):
+                    if nuova == da + chiave: nuova = a + chiave
+                if nuova == q: continue
+                if nuova in ix: continue
+                ix[nuova] = ix.pop(q)
+        resta = [l for l in resta if json.loads(l).get('q', '').split('|')[0] not in cambi]
     return resta
 
 
@@ -517,9 +552,16 @@ def allinea(c, radice, ix, fermo=lambda: False, segna=lambda op, **k: None):
     except OSError: vive = set()
     if not vive: return nuove
     for q in [x for x in ix if x not in pl]:
-        n0 = LY.front_of(q.split('|')[0])
-        if (n0 not in vive and not c['togli']) or (n0 in vive and not (LY.is_back(q.split('|')[0]) and c['retri'] == 'no')): continue
-        if n0 not in vive and os.path.lexists(os.path.join(k.DIR_PRONTE, n0 + '.png')): continue
+        if q.startswith('@'): continue                    # copia conservata di una foto cancellata
+        n = q.split('|')[0]; retro = LY.is_back(n)
+        if not (retro and LY.front_of(n) in vive and c['retri'] == 'no'):
+            if not c['togli'] or n in vive: continue
+            # Anche un retro puo' sparire da solo. Si cancella solo se il file manca davvero.
+            try: os.lstat(os.path.join(k.DIR_PRONTE, n + '.png'))
+            except FileNotFoundError:
+                if not os.path.isdir(k.DIR_PRONTE): return nuove
+            except OSError: continue
+            else: continue
         qui(); f = ix[q]['file']; p = _P(radice, f)
         if _nostra(p, ix[q], True):
             segna('via', q=q, f=f)
