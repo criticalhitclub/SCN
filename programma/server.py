@@ -1084,7 +1084,7 @@ def rit_avvia():
     ritocco.spegni(); ritocco.riprendi()
 
 
-def log_rows(limit=3000):
+def log_rows(limit=None):
     """registro.csv (+ righe in attesa) -> le scansioni, dalla piu' recente: data, nome, lato, dpi, misura, tempo, nota,
     e se il file c'e' ancora (le foto spostate in _vecchi restano nel registro ma non si aprono)"""
     rows = []
@@ -1100,8 +1100,11 @@ def log_rows(limit=3000):
         except (TypeError, ValueError): return 0.0
     out = []; seen = set()
     import iptc; mie = iptc.leggi()['foto']; nomi = core.nomi_load()                        # (5.33) titolo ed etichette accanto alla foto
-    for r in reversed(rows[-limit:]):
-        r = r + [''] * (12 - len(r))
+    # La ricerca del LOG considera tutte le scansioni, anche quelle fuori dalla pagina mostrata.
+    total = len(rows)
+    while rows and (limit is None or len(out) < limit):
+        r = rows.pop()
+        r.extend([''] * (12 - len(r)))
         nm = r[1].strip(); side = r[2].strip().lower()
         film = side.startswith('pellicola')
         if film: fp = film_paths(nm); ok = bool(fp and (os.path.exists(fp[0]) or os.path.exists(fp[1])))
@@ -1113,7 +1116,7 @@ def log_rows(limit=3000):
                     'note': core.old_it_en(' '.join(r[11].split()))[:240], 'ok': ok, 'again': nm in seen,
                     'tit': '' if side == 'retro' else (mie.get(nm) or {}).get('title') or nomi.get(nm, ''), 'tags': [] if side == 'retro' else (mie.get(nm) or {}).get('keywords') or []})   # (5.01) note dei registri vecchi in inglese
         seen.add(nm)
-    return {'rows': out, 'total': len(rows), 'file': core.REGISTRO, 'etichette': iptc.tutte_etichette()}
+    return {'rows': out, 'total': total, 'file': core.REGISTRO, 'etichette': iptc.tutte_etichette()}
 
 
 def film_paths(name):

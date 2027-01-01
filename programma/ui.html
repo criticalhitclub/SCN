@@ -395,6 +395,7 @@ svg.ov{position:absolute;inset:0;width:100%;height:100%}
 .lseg{display:flex;border:var(--line2)}.lseg button{font:700 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:8px 12px;background:var(--white);border:0;border-left:var(--line2);cursor:pointer}
 .lseg button:first-child{border-left:0}.lseg button.on{background:var(--ink);color:var(--white)}
 .lbody{overflow:auto;padding:0 16px 16px}
+#logPages:not([hidden]){display:flex;align-items:center;gap:10px;white-space:nowrap}#logPages button{padding:0 12px;font-size:16px}
 .lday{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;background:var(--ink);color:var(--white);font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:7px 10px;margin-top:14px}
 .lrow{display:grid;grid-template-columns:56px 64px 120px var(--ltagw,70px) 76px 92px 52px 1fr;gap:0;align-items:center;border:var(--line2);border-top:0;background:var(--white);font:600 11px var(--mono);cursor:pointer}
 .lrow>*{padding:6px 8px;border-left:1px solid rgba(0,0,0,.18);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow>:first-child{border-left:0;padding:3px}
@@ -3031,7 +3032,9 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
         <div class="ipfoot"><div class="ipm"><span id="ipMsg" role="status"></span><button id="ipUndo" hidden title="Every photo of the last save goes back to how it was">undo</button></div><button class="cgo" id="ipSave" title="Write inside the files only what you changed (Ctrl + Enter)">save</button></div>
       </div>
     </aside></div>
-    <div class="mfoot"><span class="t tm" id="logInfo"></span><div class="right"><button id="logRep" title="Something went wrong? Write it and send: it reaches the SCN team with the technical log. No photos inside.">report a problem</button><button id="logCsv" title="Open {#log} with a spreadsheet program">open the csv</button></div></div>
+    <div class="mfoot"><span class="t tm" id="logInfo"></span>
+      <div id="logPages" hidden><button id="logPrev" title="previous page" aria-label="previous page">‹</button><span class="t tm" id="logPage" aria-live="polite"></span><button id="logNext" title="next page" aria-label="next page">›</button></div>
+      <div class="right"><button id="logRep" title="Something went wrong? Write it and send: it reaches the SCN team with the technical log. No photos inside.">report a problem</button><button id="logCsv" title="Open {#log} with a spreadsheet program">open the csv</button></div></div>
   </div>
 </div>
 <div class="modal" id="labm">
@@ -5061,22 +5064,40 @@ $('#bRead').onclick=()=>{ click(1500,.02); openRead() };
 $('#readX').onclick=()=>$('#readm').classList.remove('on');
 $('#readm').addEventListener('click', e=>{ if(e.target.id==='readm') $('#readm').classList.remove('on') });
 // (4.9) LOG: il registro come pagina, non piu' l'Excel
-let LOG=null, logSide='';
+const LOG_SIZE=250;
+let LOG=null, logSide='', logPage=0;
 function logFmtDay(t){ const d=new Date(t.slice(0,10)+'T12:00:00'); return isNaN(d)? t.slice(0,10) : d.toLocaleDateString(({it:'it-IT',fr:'fr-FR',es:'es-ES',de:'de-DE'})[(window.SCN_I18N||{}).lang]||'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) }   // (5.01) la data nella lingua scelta
-function paintLog(){
-  const b=$('#logBody'); if(!LOG){ b.innerHTML='<div class="lempty">loading…</div>'; return }
-  const q=($('#logQ').value||'').trim().toLowerCase();
-  const rows=LOG.rows.filter(r=>(!logSide||r.side===logSide) && (!q || (r.n+' '+r.t+' '+r.note+' '+r.kind+' '+(r.tit||'')+' '+(r.tags||[]).join(' ')).toLowerCase().includes(q)));
-  LOG.vis=[...new Set(rows.slice(0,1500).filter(r=>r.ok).map(r=>nomeId(r.n)).filter(Boolean))]; const su=b.scrollTop;
-  const nF=LOG.rows.filter(r=>r.side==='front').length, nB=LOG.rows.filter(r=>r.side==='back').length, nM=LOG.rows.filter(r=>r.side==='film').length;
-  $('#logSub').textContent=`${quanti(nF,'front')} · ${quanti(nB,'back')} · ${quanti(nM,'film frame')}`;
+function paintLog(reset=false){
+  const b=$('#logBody');
+  if(!LOG){ $('#logPages').hidden=true; $('#logSub').textContent=$('#logInfo').textContent=''; b.innerHTML='<div class="lempty">loading…</div>'; return }
+  // Il filtro e le selezioni lavorano sull'intero registro. Solo le righe della pagina entrano nel DOM.
+  const q=($('#logQ').value||'').trim().toLowerCase(), rows=[], pos=new Map(), giorni=new Map(), cnt={front:0,back:0,film:0};
+  for(const r of LOG.rows){
+    cnt[r.side]++;
+    if(logSide&&r.side!==logSide) continue;
+    if(q&&!(r.n+' '+r.t+' '+r.note+' '+r.kind+' '+(r.tit||'')+' '+(r.tags||[]).join(' ')).toLowerCase().includes(q)) continue;
+    const d=r.t.slice(0,10), id=r.ok&&nomeId(r.n);
+    if(!giorni.has(d)) giorni.set(d,{n:0,ids:new Set()});
+    const g=giorni.get(d); g.n++;
+    if(id){ g.ids.add(id); if(!pos.has(id)) pos.set(id,rows.length) }
+    rows.push(r);
+  }
+  Object.assign(LOG,{filtrate:rows,pos,giorni,vis:[...pos.keys()]});
+  $('#logSub').textContent=`${quanti(cnt.front,'front')} · ${quanti(cnt.back,'back')} · ${quanti(cnt.film,'film frame')}`;
   $('#logInfo').textContent= rows.length===LOG.rows.length? quanti(rows.length,'scan') : `${rows.length} of ${quanti(LOG.rows.length,'scan')}`;
-  if(!rows.length){ b.innerHTML='<div class="lempty">nothing found</div>'; return logSelPaint() }
+  logPagina(reset?0:logPage,reset?0:b.scrollTop);
+  if(IP) logFrecce(IP.nomi);
+}
+function logPagina(p,su=0){
+  const b=$('#logBody'), rows=LOG.filtrate, pages=Math.ceil(rows.length/LOG_SIZE);
+  logPage=Math.max(0,Math.min(p,pages-1));
+  $('#logPages').hidden=pages<=1; $('#logPage').textContent=`${logPage+1} / ${pages}`;
+  $('#logPrev').disabled=logPage===0; $('#logNext').disabled=logPage>=pages-1;
+  if(!rows.length){ b.innerHTML='<div class="lempty">nothing found</div>'; return }
   let html='', day='';
-  const cnt={}; rows.forEach(r=>{ const d=r.t.slice(0,10); cnt[d]=(cnt[d]||0)+1 });
-  for(const r of rows.slice(0,1500)){
+  for(const r of rows.slice(logPage*LOG_SIZE,(logPage+1)*LOG_SIZE)){
     const d=r.t.slice(0,10);
-    if(d!==day){ day=d; html+=`<div class="lday"><button class="lq" data-day="${d}" title="Select all the photos of this day"></button><span>${logFmtDay(r.t)}</span><span>${cnt[d]} scan${cnt[d]===1?'':'s'}</span></div>` }
+    if(d!==day){ day=d; html+=`<div class="lday"><button class="lq" data-day="${d}" title="Select all the photos of this day"></button><span>${logFmtDay(r.t)}</span><span>${quanti(LOG.giorni.get(d).n,'scan')}</span></div>` }
     const tag = r.side==='film'? `<span class="ltag film">${pplEsc(({colore:'col neg', bn:'b/w neg', diapo:'slide'})[r.kind]||r.kind||'film')}</span>`   /* (5.01) i tipi del registro sono chiavi italiane */ : `<span class="ltag ${r.side}">${r.side}</span>`;
     const why = !r.ok? (r.again? 'scanned again later' : 'moved or removed') : '';
     const id=r.ok? nomeId(r.n) : '';
@@ -5084,31 +5105,46 @@ function paintLog(){
       <span>${id?'<button class="lq" title="Select this photo"></button>':''}</span><span>${r.ok?`<img loading="lazy" src="/thumb/${encodeURIComponent(r.n)}" alt="">`:''}</span><span>${r.t.slice(11,16)}</span><span class="nm">${pplEsc(r.n)}</span>
       <span class="ltg">${tag}</span><span class="ldp" title="${[r.mm? r.mm[0]+' × '+r.mm[1]+' mm' : '', r.secs? r.secs+' s':''].filter(Boolean).join(' · ')}">${r.dpi? r.dpi+' dpi' : ''}</span>
       <span class="nt">${why? '<b>'+why+'</b>' : ''}${r.tit?`<b class="tt notr">${pplEsc(r.tit)}</b>`:''}${(r.tags||[]).map(t=>`<span class="et notr"><button data-tag="${pplEsc(t)}">${pplEsc(t)}</button></span>`).join('')}<span>${pplEsc(tipoNota(r.note))}</span></span></div>` }   // (5.01) la nota in un pezzo suo: si traduce anche dopo il motivo
-  if(rows.length>1500) html+=`<div class="lempty">+ ${rows.length-1500} older: use the search</div>`;
   b.innerHTML=html; b.scrollTop=su; logSelPaint(); requestAnimationFrame(logTagFit);
 }
 /* (5.02) la colonna del tipo larga quanto il tag piu' lungo nella lingua scelta (DIAPOSITIVA, RÜCKSEITE...), da 70 a 132 px:
    le traduzioni arrivano dopo innerHTML (microtask), quindi si misura al frame dopo. Oltre i 132 px: puntini, la riga non si rompe */
 function logTagFit(){ const b=$('#logBody'); let w=0; b.querySelectorAll('.ltag').forEach(t=>{ w=Math.max(w, t.scrollWidth) });
   b.style.setProperty('--ltagw', Math.min(132, Math.max(70, Math.ceil(w)+21))+'px') }
+function logFrecce(nomi){
+  const v=LOG&&LOG.vis||[], i=v.indexOf(nomi[0]);
+  $('#ipPrev').disabled=i<=0; $('#ipNext').disabled=i<0||i>=v.length-1;
+}
+function logMostra(id,block){
+  if(!LOG) return;
+  const i=LOG.pos.get(id); if(i===undefined) return;
+  const p=Math.floor(i/LOG_SIZE); if(p!==logPage) logPagina(p);
+  const r=$('#logBody').querySelector(`.lrow[data-id="${id}"]`); if(r) r.scrollIntoView({block})
+}
 async function openLog(scelte){ if(panVa('logm',scelte? {scelte} : {})) return; $('#logm').classList.add('on'); LOG=null; LSEL.clear(); LU=''; IP=null; if(scelte){ $('#logQ').value=''; logSide=''; $('#logSeg').querySelectorAll('button').forEach(y=>y.classList.toggle('on',!y.dataset.s)) } paintLog(); ipPaint();
-  try{ LOG=await (await fetch('/api/log',{method:'POST',body:'{}'})).json() }catch(e){ LOG={rows:[]} } paintLog(); if(!scelte) return;
-  const S2=scelte.map(nomeId).filter(Boolean); await logScegli(S2); const r=S2.length&&$('#logBody').querySelector(`.lrow[data-id="${S2[0]}"]`); if(r) r.scrollIntoView({block:'center'}); if(S2.length) $('#ipEtN').focus() }
+  try{ LOG=await (await fetch('/api/log',{method:'POST',body:'{}'})).json() }catch(e){ LOG={rows:[]} } paintLog(true); if(!scelte) return;
+  const S2=[...new Set(scelte.map(nomeId).filter(Boolean))]; if(S2.length&&await logScegli(S2)){ logMostra(S2[0],'center'); $('#ipEtN').focus() } }
 async function logChiudi(){ if(!logChiudi.no && !await ipSalvaSe()){ logChiudi.no=1; setTimeout(()=>logChiudi.no=0,6000); return false } logChiudi.no=0; $('#logm').classList.remove('on'); LSEL.clear(); IP=null; return true }
 $('#bLog').onclick=()=>{ click(1500,.02); openLog() };
 $('#logX').onclick=()=>logChiudi();
 $('#logm').addEventListener('click', e=>{ if(e.target.id==='logm') logChiudi() });
-$('#logQ').addEventListener('input', paintLog);
+$('#logPrev').onclick=()=>logPagina(logPage-1);
+$('#logNext').onclick=()=>logPagina(logPage+1);
+$('#logQ').addEventListener('input',()=>paintLog(true));
 $('#logQ').addEventListener('keydown', e=>{ if(e.key==='Escape') logChiudi() });
-$('#logSeg').onclick=e=>{ const x=e.target.closest('button'); if(!x) return; logSide=x.dataset.s; $('#logSeg').querySelectorAll('button').forEach(y=>y.classList.toggle('on', y===x)); paintLog() };
+$('#logSeg').onclick=e=>{ const x=e.target.closest('button'); if(!x) return; logSide=x.dataset.s; $('#logSeg').querySelectorAll('button').forEach(y=>y.classList.toggle('on', y===x)); paintLog(true) };
 /* (5.33) la scelta nell'elenco, come in una cartella: clic = questa, Ctrl = aggiungi / togli, Shift = tutte in mezzo, quadratino del giorno = tutto il giorno */
 const LSEL=new Set(); let LU='';
 function logSelPaint(){ $('#logBody').querySelectorAll('.lrow').forEach(r=>{ const on=!!r.dataset.id&&LSEL.has(r.dataset.id); r.classList.toggle('sel',on); const x=r.querySelector('.lq'); if(x) x.classList.toggle('on',on) });
-  $('#logBody').querySelectorAll('.lday .lq').forEach(x=>{ const g=logGiorno(x.dataset.day); x.style.visibility=g.length?'':'hidden'; x.classList.toggle('on',!!g.length&&g.every(n=>LSEL.has(n))) }) }
-const logGiorno=d=>{ const q=[]; if(LOG) $('#logBody').querySelectorAll('.lday,.lrow').forEach(r=>{ if(r.classList.contains('lday')) q.g=r.querySelector('.lq').dataset.day===d; else if(q.g&&r.dataset.id&&!q.includes(r.dataset.id)) q.push(r.dataset.id) }); return q };
-async function logScegli(ids){ if(!await ipSalvaSe()) return false; LSEL.clear(); ids.forEach(n=>LSEL.add(n)); if(ids.length===1) LU=ids[0]; logSelPaint(); await ipCarica(); return true }
-$('#logBody').onclick=e=>{ const t=e.target.closest('[data-tag]'); if(t){ $('#logQ').value=t.dataset.tag; return paintLog() }
-  const g=e.target.closest('.lday .lq'); if(g){ click(1500,.02); const d=logGiorno(g.dataset.day), tutte=d.every(n=>LSEL.has(n)); return logScegli(tutte? [...LSEL].filter(n=>!d.includes(n)) : [...new Set([...LSEL,...d])]) }
+  $('#logBody').querySelectorAll('.lday .lq').forEach(x=>{ const g=logGiorno(x.dataset.day); x.style.visibility=g.size?'':'hidden'; x.classList.toggle('on',logTutto(g)) }) }
+const logGiorno=d=>LOG.giorni?.get(d)?.ids||new Set();
+const logTutto=g=>g.size>0&&g.size<=LSEL.size&&[...g].every(n=>LSEL.has(n));
+async function logScegli(ids){
+  if(ids.length>5000){ toast('Select up to 5000 photos at a time'); return false }   // limite di /api/iptc
+  if(!await ipSalvaSe()) return false;
+  LSEL.clear(); ids.forEach(n=>LSEL.add(n)); if(ids.length===1) LU=ids[0]; logSelPaint(); await ipCarica(); return true }
+$('#logBody').onclick=e=>{ const t=e.target.closest('[data-tag]'); if(t){ $('#logQ').value=t.dataset.tag; return paintLog(true) }
+  const g=e.target.closest('.lday .lq'); if(g){ click(1500,.02); const d=logGiorno(g.dataset.day); return logScegli(logTutto(d)? [...LSEL].filter(n=>!d.has(n)) : [...new Set([...LSEL,...d])]) }
   const r=e.target.closest('.lrow'); if(!r||!r.dataset.id) return; const id=r.dataset.id, V=LOG.vis||[], a=V.indexOf(LU), b=V.indexOf(id); click(1500,.02);
   if(e.shiftKey&&a>=0&&b>=0){ getSelection().removeAllRanges(); return logScegli([...new Set([...LSEL,...V.slice(Math.min(a,b),Math.max(a,b)+1)])]) }
   if(e.ctrlKey||e.metaKey||e.target.closest('.lq')){ LU=id; return logScegli(LSEL.has(id)? [...LSEL].filter(n=>n!==id) : [...LSEL,id]) }
@@ -5116,7 +5152,7 @@ $('#logBody').onclick=e=>{ const t=e.target.closest('[data-tag]'); if(t){ $('#lo
 $('#logBody').addEventListener('mousedown',e=>{ if(e.shiftKey) e.preventDefault() });
 $('#logBody').ondblclick=e=>{ const r=e.target.closest('.lrow'); if(r&&!r.classList.contains('gone')&&!e.target.closest('.lq,[data-tag]')) post('/api/open',{name:r.dataset.n}) };
 $('#logBody').addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){ e.preventDefault(); logScegli([...(LOG&&LOG.vis||[])]) } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); logVai(e.key==='ArrowDown'?1:-1) } });
-async function logVai(d){ const V=LOG&&LOG.vis||[], i=V.indexOf(LU), n=V[i<0? 0 : i+d]; if(!n) return; const q=document.activeElement&&document.activeElement.id; if(!await logScegli([n])) return; const r=$('#logBody').querySelector(`.lrow[data-id="${n}"]`); if(r) r.scrollIntoView({block:'nearest'}); if(q&&$('#logSide').contains($('#'+q))) $('#'+q).focus() }
+async function logVai(d){ const V=LOG&&LOG.vis||[], i=V.indexOf(LU), n=V[i<0? 0 : i+d]; if(!n) return; const q=document.activeElement&&document.activeElement.id; if(!await logScegli([n])) return; logMostra(n,'nearest'); if(q&&$('#logSide').contains($('#'+q))) $('#'+q).focus() }
 $('#logCsv').onclick=()=>{ click(1500,.02); post('/api/open',{what:'registro'}) };
 // (4.31) REPORT: scrivi, premi send, arriva una mail al team di SCN con commento e log (senza internet resta in coda)
 // (5.0) senza una destinazione configurata (online=false) il report non parte: si salva come file e si dice dove
@@ -5356,9 +5392,9 @@ function ipEtMetti(t){ if(!IP) return; for(let x of String(t).split(/[;,]/)){ x=
 function ipEtVia(t){ if(!IP) return; IP.piu.delete(t); if(IP.etichette.some(e=>e[0]===t)) IP.meno.add(t); ipMsg(''); ipEtPaint(); ipTasto() }
 function ipCambi(){ if(!IP) return null; const campi={}; for(const e of ipEl()) if(e.value!==IP.come[e.dataset.f]) campi[e.dataset.f]=e.value; const c={campi,piu:[...IP.piu],meno:[...IP.meno]}; return Object.keys(campi).length||c.piu.length||c.meno.length? c : null }
 function ipTasto(){ const n=IP? IP.nomi.length : 0; $('#ipSave').textContent=n>1? `save in ${n} photos` : 'save'; $('#ipSave').disabled=!ipCambi()&&!$('#ipEtN').value.trim(); for(const e of ipEl()) e.classList.toggle('nuovo', !!IP&&e.value!==IP.come[e.dataset.f]) }
-function ipPaint(j){ $('#ipNo').hidden=!!j; $('#ipSi').hidden=!j; if(!j){ IP=null; return } const n=j.nomi.length, V=LOG&&LOG.vis||[], i=V.indexOf(j.nomi[0]);
+function ipPaint(j){ $('#ipNo').hidden=!!j; $('#ipSi').hidden=!j; if(!j){ IP=null; return } const n=j.nomi.length;
   IP=Object.assign(j,{piu:new Set(),meno:new Set(),come:{}}); $('#ipQuali').textContent=n>1? SCN_I18N.t(`${n} photos`) : ((S.nomi||{})[j.nomi[0]]? S.nomi[j.nomi[0]]+' · ' : '')+j.nomi[0];
-  $('#ipMini').innerHTML=j.nomi.slice(0,n>1?4:1).map(x=>`<img src="/thumb/${encodeURIComponent(x)}" alt="">`).join(''); $('#ipPrev').hidden=$('#ipNext').hidden=n>1; $('#ipPrev').disabled=i<=0; $('#ipNext').disabled=i<0||i>=V.length-1;
+  $('#ipMini').innerHTML=j.nomi.slice(0,n>1?4:1).map(x=>`<img src="/thumb/${encodeURIComponent(x)}" alt="">`).join(''); $('#ipPrev').hidden=$('#ipNext').hidden=n>1; logFrecce(j.nomi);
   for(const e of ipEl()){ const f=e.dataset.f, mi=j.misti.includes(f); e.value=ipTesto(f,j.campi[f]); IP.come[f]=e.value; e.classList.toggle('auto', j.auto.includes(f)); e.placeholder=SCN_I18N.t(mi? 'different in each photo' : e.dataset.ph) }
   $('#ipEtN').value=''; ipEtPaint(); ipTasto() }
 async function ipCarica(){ const q=++IPQ, nomi=[...LSEL]; ipMsg(''); if(!nomi.length) return ipPaint(); const j=await ipApi({action:'leggi',nomi}); if(q!==IPQ) return; if(!j||!j.ok) return ipPaint(); ipPaint(j); if(!$('#ipForm').contains(document.activeElement)) $('#ipTab').scrollTop=0 }
