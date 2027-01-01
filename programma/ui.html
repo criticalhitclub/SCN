@@ -5424,7 +5424,17 @@ async function delChiedi(nomi){ if(!nomi.length) return; const j=await delApi({a
 const delChiudi=()=>{ $('#delm').classList.remove('on'); DELANIM=null; $('#delF').hidden=false };
 async function delFai(){ if($('#delSi').disabled) return; click(900,.03); $('#delSi').disabled=true; const j=await delApi({action:'via',nomi:DELN}); $('#delSi').disabled=false; delChiudi(); if(!j||!(j.fatti||[]).length) return toast((j&&j.msg)||(j&&j.aperti&&j.aperti.length? 'OPEN IN ANOTHER PROGRAM: CLOSE IT AND TRY AGAIN' : 'NO ANSWER FROM THE APP'));
   selVia(); const n=j.fatti.length; $('#delN').textContent=n>1? `${n} photos deleted` : `${j.fatti[0]} deleted`; $('#delBar').hidden=false; if(j.aperti.length) toast(`${j.aperti.length} NOT DELETED: OPEN IN ANOTHER PROGRAM`) }
-async function delIndietro(){ click(1500,.02); const j=await delApi({action:'rimetti'}); $('#delBar').hidden=true; toast(j&&j.ok? (j.fatti.length>1? `${j.fatti.length} PHOTOS BACK IN PLACE` : `${j.fatti[0]} BACK IN PLACE`) : (j&&j.msg)||'NOTHING TO PUT BACK'); cesPaint() }
+async function delIndietro(){
+  click(1500,.02); const j=await delApi({action:'rimetti'}), occ=j&&j.occupati||[];
+  $('#delBar').hidden=!occ.length;
+  const tornate=j&&j.ok? SCN_I18N.t(j.fatti.length>1? `${j.fatti.length} PHOTOS BACK IN PLACE` : `${j.fatti[0]} BACK IN PLACE`) : '';
+  if(occ.length){
+    const nomi=occ.slice(0,3).join(', ')+(occ.length>3? '…' : '');
+    $('#delN').textContent=nomi;
+    toast([tornate,SCN_I18N.t('NOT RESTORED · NUMBER IN USE'),nomi].filter(Boolean).join(' · '),6000)
+  } else toast(tornate||(j&&j.msg)||'NOTHING TO PUT BACK');
+  cesPaint()
+}
 async function cesPaint(){ const j=await delApi({action:'stato'}); if(!j||!j.ok) return; $('#cesT').textContent=j.foto||j.byte? `${j.foto} · ${mb(j.byte)}` : SCN_I18N.t('none'); $('#cesR').disabled=!j.foto; $('#cesS').disabled=!(j.foto||j.byte); const s=$('#cesS'); s.textContent='DELETE FOR GOOD'; delete s.dataset.ok }
 $('#delSi').onclick=()=>{ if(!DELANIM) return delFai(); const f=DELANIM; click(900,.03); delChiudi(); f() }; $('#delNo').onclick=$('#delX').onclick=()=>{ click(1500,.02); delChiudi() }; $('#delUndo').onclick=$('#cesR').onclick=delIndietro; $('#delVia').onclick=()=>{ click(1500,.02); $('#delBar').hidden=true };
 $('#selDel').onclick=()=>{ click(1500,.02); delChiedi([...SEL]) }; $('#cesA').onclick=()=>{ click(1500,.02); delApi({action:'apri'}) };

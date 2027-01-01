@@ -62,6 +62,38 @@ ok('un file aperto altrove: quella foto resta intera, le altre vanno', f == ['CS
 f = cestino.file_di('CS_0001'); q = os.path.join(cestino.cartella(), '20990101_000000'); os.makedirs(q); cestino._scrivi(os.path.join(q, 'elenco.json'), {'nomi': ['CS_0001'], 'file': f, 'dati': {}})
 for x in f[:3]: cestino._sposta(os.path.join(O, x), os.path.join(q, 'file', x))
 cestino.rimetti(); ok('interrotto a meta\': UNDO rimette quello che manca', FOTO(tutto()) == FOTO(P0))
+
+print('\nUNDO PARZIALE E NUOVO TENTATIVO')
+cestino.cancella(['CS_0001', 'CS_0002'])
+fai('cut', 'CS_0001.png')
+occupata = os.path.join(LY.path(O, 'cut'), 'CS_0001.png')
+core.nomi_set({'CS_0001': 'Altra foto'})
+iptc.salva(['CS_0001'], {'title': 'Altro titolo'})
+r = cestino.rimetti()
+ok('solo la seconda torna, con il suo nome e le sue facce',
+   r == (['CS_0002'], ['CS_0001']) and core.nomi_load()['CS_0002'] == 'Zio' and
+   set(volti._load()['facce']) == {'3'} and core.nomi_load()['CS_0001'] == 'Altra foto')
+ok('la prima resta nel cestino con la sua copia e i dati',
+   not os.path.exists(os.path.join(LY.path(O, 'export'), 'Nonna.tif')) and not iptc.di('CS_0001').get('keywords'))
+ok('un altro tentativo a numero occupato non cambia nulla', cestino.rimetti() == ([], ['CS_0001']))
+os.remove(occupata)
+core.nomi_set({'CS_0001': '', 'CS_0002': 'Zio al mare'})
+ok('i dati di un altro scatto non vengono associati alla vecchia foto',
+   cestino.rimetti() == ([], ['CS_0001']) and iptc.di('CS_0001')['title'] == 'Altro titolo')
+iptc.scorda(['CS_0001'])
+fai('export', 'Nonna.tif')
+nuova = FOTO(tutto())
+ok('anche una copia con nome personalizzato può essere occupata',
+   cestino.rimetti() == ([], ['CS_0001']) and FOTO(tutto()) == nuova)
+os.remove(os.path.join(LY.path(O, 'export'), 'Nonna.tif'))
+ok('liberato il numero torna la prima, senza annullare i cambiamenti alla seconda',
+   cestino.rimetti() == (['CS_0001'], []) and FOTO(tutto()) == FOTO(P0) and
+   core.nomi_load() == {'CS_0001': 'Nonna al mare', 'CS_0002': 'Zio al mare'} and
+   iptc.di('CS_0001').get('keywords') == ['mare'] and core.tagli_load().get('CS_0001') == {'a': 1} and
+   core.tipi_load().get('CS_0001') == {'tipo': 'dritto'} and set(volti._load()['facce']) == {'1', '2', '3'} and
+   volti._load()['gruppi']['a']['nome'] == 'Nonna' and 'CS_0001' in json.load(open(LY.path(O, 'export_index'))))
+core.nomi_set({'CS_0002': 'Zio'})
+
 cestino.cancella(['CS_0003']); fai('cut', 'CS_0003.png'); nuova = tutto(); r = cestino.rimetti(); ok('il numero ora e\' di un\'altra foto: non si sovrascrive, la vecchia resta nel cestino', r == ([], ['CS_0003']) and FOTO(tutto()) == FOTO(nuova) and cestino.stato()['foto'] == 1)
 ok('nomi strani rifiutati', not any(cestino.valido(x) for x in ('../x', 'CS_0001/../x', '', None, 'log', 'CS_1', 'state', 'a' * 99)) and cestino.valido('CS_0001') and cestino.valido('R0001_01') and cestino.valido(f'CS_0001{K}'))
 ritocco._CODA[:] = [('CS_0001', {}, None, True), ('CS_0002', {}, None, True)]; ritocco.scarta(['CS_0001']); ok('una foto cancellata esce dalla coda dei preset', [x[0] for x in ritocco._CODA] == ['CS_0002']); ritocco._CODA.clear()
