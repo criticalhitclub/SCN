@@ -2730,11 +2730,32 @@ NOMINABILE = re.compile(r'CS_\d{4,}|R\d{4}_\d{2,3}')
 def _nomi_buoni(d): return {k: v for k, v in d.items() if isinstance(v, str) and v and NOMINABILE.fullmatch(k)}
 
 
+def _leggi_nomi():
+    with open(NOMI_FILE, encoding='utf-8') as fh: d = json.load(fh)
+    return _nomi_buoni(d) if isinstance(d, dict) else {}
+
+
 def nomi_load():
-    try:
-        with open(NOMI_FILE, encoding='utf-8') as fh: d = json.load(fh)
-        return _nomi_buoni(d) if isinstance(d, dict) else {}
+    try: return _leggi_nomi()
     except (OSError, ValueError): return {}
+
+
+_NOMI_CACHE = None
+
+
+def nome_di(nome):
+    """Un titolo per volta, senza rileggere tutti i nomi per ogni foto. nomi_load restituisce ancora una copia indipendente."""
+    global _NOMI_CACHE
+    with _NOMI_LOCK:
+        try:
+            st = os.stat(NOMI_FILE)
+            firma = (NOMI_FILE, st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+            if _NOMI_CACHE is None or _NOMI_CACHE[0] != firma:
+                _NOMI_CACHE = (firma, _leggi_nomi())
+            return _NOMI_CACHE[1].get(nome)
+        except (OSError, ValueError):
+            _NOMI_CACHE = None                 # file occupato o incompleto: si riprova al prossimo nome
+            return None
 
 
 def nome_pulito(t):
@@ -2744,6 +2765,7 @@ def nome_pulito(t):
 
 def nomi_set(nuovi):
     """{foto: nome} ('' toglie il nome) -> tutti i nomi"""
+    global _NOMI_CACHE
     with _NOMI_LOCK:
         d = _nomi_buoni(upath.leggi_dati(NOMI_FILE)); prima = dict(d)             # (5.33) un file occupato non e' un file vuoto
         for k, t in nuovi.items():
@@ -2754,6 +2776,7 @@ def nomi_set(nuovi):
         if d != prima:
             os.makedirs(os.path.dirname(NOMI_FILE), exist_ok=True)
             upath.scrivi_dati(NOMI_FILE, d, sort_keys=True)
+            _NOMI_CACHE = None
         return d
 
 
