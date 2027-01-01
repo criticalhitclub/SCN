@@ -4687,11 +4687,16 @@ def doc_new():
 def doc_undo():
     """toglie l'ultima pagina dal documento aperto: il file non si cancella, va in <cartella>\\_tolte"""
     if not DOC['pages']: return 0
-    f = DOC['pages'].pop()
+    f = DOC['pages'][-1]
+    d = os.path.join(os.path.dirname(f), LY.doc_removed_dir()); os.makedirs(d, exist_ok=True)
+    dst = _posto_libero(os.path.join(d, os.path.basename(f)))  # anche se si rifà la stessa pagina
     try:
-        d = os.path.join(os.path.dirname(f), LY.doc_removed_dir()); os.makedirs(d, exist_ok=True)   # (5.03)
-        os.replace(f, os.path.join(d, os.path.basename(f)))
-    except OSError: pass
+        os.replace(f, dst)
+    except OSError:
+        try: os.remove(dst)
+        except OSError: log_line('documenti: ' + traceback.format_exc()[-300:])
+        raise
+    DOC['pages'].pop()
     return len(DOC['pages'])
 
 

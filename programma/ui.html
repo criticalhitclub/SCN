@@ -3377,7 +3377,7 @@ function paintLeds(){
   st.className = !S.online? 'off' : S.busy? '' : 'idle';
 }
 /* (3.83) FOTO o DOCUMENTI: lo stato sta qui in alto perche' paintBusy gira gia' all'avvio */
-let jobMode='photo', docSrc='glass', docMode='color', docPages=0, feedDpi=300;
+let jobMode='photo', docSrc='glass', docMode='color', docPages=0, docPending=false, feedDpi=300;
 try{ const v=+localStorage.getItem('scn_docdpi'); if(v>=75 && v<=600) feedDpi=v }catch(e){}
 /* (5.25) la riga sopra SCAN ALL / PREVIEW ONLY non va mai a capo: se non ci sta (lingue lunghe, finestra stretta) si rimpicciolisce fino a 8.5px */
 function fitSubs(){ requestAnimationFrame(()=>{ for(const id of ['kScanSub','kPrevSub']){ const e=document.getElementById(id); if(!e) continue;
@@ -3397,7 +3397,8 @@ function paintBusy(){
   $('#kPrevLbl').textContent = jobMode==='docs'? 'MAKE PDF' : 'PREVIEW ONLY';
   $('#kPrevSub').textContent = jobMode==='docs'? docPages+(docPages===1?' page':' pages')+' in this document' : 'look at the glass';
   if(jobMode==='anim') anTasti(b);
-  else if(jobMode==='docs'){ $('#kPrev').disabled = b || !docPages;
+  else if(jobMode==='docs'){ $('#kScan').disabled=b||docPending;
+    $('#docNew').disabled=$('#docUndo').disabled=$('#kPrev').disabled=b||docPending||!docPages;
     // (5.0) il tasto dice sempre SCAN ALL: cosa fara' (pagine, fotogrammi, retri, cartella) sta nella riga sotto
     $('#kScanLbl').textContent = 'SCAN ALL';
     $('#kScanSub').textContent = docSrc==='feeder'? 'feeder → pdf' : docPages? 'next page → pdf' : 'page on the glass → pdf' }
@@ -5241,7 +5242,6 @@ function openTool(m){
 function closeTool(){ $('#tool').classList.remove('on') }
 /* (3.82) DOCUMENTS: dal vetro o dall'alimentatore, pagine pulite, PDF cercabile · (3.83) dentro la colonna dei comandi */
 const docPaint=()=>{ $('#docN').textContent = docPages+(docPages===1?' page':' pages');
-  ['#docUndo','#docNew'].forEach(q=>$(q).disabled = !docPages);
   $('#feedDuplex').style.display = docSrc==='feeder'? '' : 'none'; paintBusy() };
 function setJob(j){ jobMode = j==='docs'||j==='anim'? j : 'photo';
   $('#modMode').classList.toggle('docs', jobMode==='docs'); document.body.classList.toggle('docs', jobMode==='docs');
@@ -5262,8 +5262,18 @@ group('#docSrc','data-s',v=>{ docSrc=v; try{ localStorage.setItem('scn_docsrc',v
 try{ if(localStorage.getItem('scn_docsrc')==='feeder') document.querySelector('#docSrc [data-s=feeder]').click() }catch(e){}   /* (5.33) glass o feeder: quello dell'ultima volta */
 document.querySelectorAll('#docOpts [data-o]').forEach(b=>b.onclick=()=>{ click(1500,.02); b.classList.toggle('on') });
 $('#feedDuplex').onclick=()=>{ click(1500,.02); $('#feedDuplex').classList.toggle('on') };
-const docAct=a=>fetch('/api/doc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a, text:!!document.querySelector('#docOpts [data-o="text"].on')})})
-  .then(r=>r.json()).then(r=>{ if(r&&typeof r.pages==='number'){ docPages=r.pages; docPaint() } return r }).catch(()=>null);
+async function docAct(a){
+  if(docPending) return;
+  docPending=true; paintBusy();
+  const r=await jpost('/api/doc',{action:a, pages:docPages, text:!!document.querySelector('#docOpts [data-o="text"].on')});
+  docPending=false;
+  if(r&&typeof r.pages==='number') docPages=r.pages;
+  docPaint();
+  if(!r) toast('NO ANSWER FROM THE APP');
+  else if(r.msg) toast(r.msg,5000);
+  else if(r.error==='busy') toast('BUSY: WAIT FOR THE CURRENT JOB');
+  return r
+}
 $('#docUndo').onclick=()=>{ click(1500,.02); docAct('undo') };
 $('#docNew').onclick=()=>{ click(1500,.02); docAct('new') };
 async function runTool(){

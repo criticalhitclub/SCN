@@ -1394,6 +1394,7 @@ def assign_back(back, front, k):
 
 
 HUB = Hub()
+_doc_lock = threading.Lock()   # controllo di busy e comando sul documento insieme, anche da due finestre
 
 
 def _pan_spingi(q, tipo, **d):
@@ -2220,6 +2221,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception: pass
         import ritocco
         blocca = ritocco.LAVORO if p in ('/api/rotate', '/api/rest_apply', '/api/assign', '/api/notback', '/api/nome', '/api/cancella') else None     # (5.33) la foto che il preset sta scrivendo si finisce prima
+        if p in ('/api/doc', '/api/feeder'): blocca = _doc_lock
         if blocca: blocca.acquire()
         try:
             if p == '/api/auto': h.cmd_auto()
@@ -2932,8 +2934,16 @@ class Handler(BaseHTTPRequestHandler):
                 if act == 'pdf':
                     if not core.DOC['pages']: return self._send(200, {'ok': False, 'error': 'empty', 'pages': 0})
                     h.set_busy(True); h.worker.jobs.put(('doc_pdf', dict(text=bool(data.get('text', True)))))
-                elif act == 'undo': core.doc_undo()
+                elif act == 'undo':
+                    n = len(core.DOC['pages'])
+                    if data.get('pages', n) != n:
+                        return self._send(200, {'ok': False, 'pages': n, 'msg': 'The page count changed. Check the document and try again.'})
+                    try: core.doc_undo()
+                    except OSError:
+                        log_line('documenti, togli ultima: ' + traceback.format_exc()[-300:])
+                        return self._send(200, {'ok': False, 'pages': n, 'msg': 'The last page is still in the document. Check its file and try again.'})
                 elif act == 'new': core.doc_new()
+                if act in ('undo', 'new'): h.push('doc', pages=len(core.DOC['pages']), folder=core.DOC['dir'])
                 return self._send(200, {'ok': True, 'pages': len(core.DOC['pages'])})
             elif p == '/api/anim':                              # (5.33) ANIMATION
                 import animazione
