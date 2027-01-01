@@ -66,6 +66,27 @@ class FileWorkflows(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertEqual(skipped[0][0], 'missing.png')
 
+    def test_export_name_collisions(self):
+        import layout as LY
+
+        front = 'CS_0001'
+        back = LY.back_name(front)
+        first = LY.back_name(front, False, '101500')
+        second = LY.back_name(front, False, '101501')
+        prefix = front + LY.named_label('back2')
+        rows = [(back, front, 'Venezia'), (first, '', prefix + 'Lettera'),
+                (second, '', prefix + 'LETTERA'), ('', 'CS_0002', ''), ('', '', '')]
+        expected = {front: front + ' - Venezia', back: front + LY.named_label('back') + 'Venezia',
+                    first: prefix + 'Lettera', 'CS_0002': 'CS_0002'}
+        self.assertEqual(core._nomi_export(rows), expected)
+        # A conflicting rename keeps the source's old name. A successful one frees it.
+        rows += [(second, '', prefix + 'Cartolina'), (first, '', prefix + 'cartolina')]
+        expected[second] = prefix + 'Cartolina'
+        self.assertEqual(core._nomi_export(rows), expected)
+        rows += [(first, '', prefix + 'Foto'), (second, '', prefix + 'LETTERA')]
+        expected.update({first: prefix + 'Foto', second: prefix + 'LETTERA'})
+        self.assertEqual(core._nomi_export(iter(rows)), expected)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

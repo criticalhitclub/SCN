@@ -3165,6 +3165,23 @@ def jxl_available():
         return False
 
 
+def _nomi_export(rows):
+    """Una sola destinazione per sorgente, senza riesaminare tutti i nomi per ogni foto."""
+    usati = set()
+    want = {}
+    for back, front, lab in rows:
+        pairs = ((back, f'{lab}'),) if (lab and lab.startswith('CS_') and LY.named_label('back2') in lab) else \
+                ((front, f'{front} - {lab}' if lab else front), (back, f'{front or back}{LY.named_label("back")}{lab}' if lab else (back or '')))   # (5.03)
+        for src, dst in pairs:
+            if not src or not dst: continue
+            key = dst.lower()
+            if key in usati: continue
+            if src in want: usati.remove(want[src].lower())  # il vecchio nome torna libero
+            want[src] = dst
+            usati.add(key)
+    return want
+
+
 def sync_exports(rows, is_busy=lambda: False):
     """SCANSIONI\\esportate: le foto (fronte + retro) nel formato scelto, con il nome dal retro come in
     pronte_con_nomi e i metadati dentro (in JPEG/TIFF/JXL la data scritta diventa la 'data di scatto' che leggono
@@ -3181,12 +3198,7 @@ def sync_exports(rows, is_busy=lambda: False):
         except Exception as e:
             if not EXPORT.get('_jxl_warned'): log_line(f'JPEG XL non disponibile ({e}): copie non fatte'); EXPORT['_jxl_warned'] = True
             return 0
-    want = {}
-    for back, front, lab in rows:
-        pairs = ((back, f'{lab}'),) if (lab and lab.startswith('CS_') and LY.named_label('back2') in lab) else \
-                ((front, f'{front} - {lab}' if lab else front), (back, f'{front or back}{LY.named_label("back")}{lab}' if lab else (back or '')))   # (5.03)
-        for src, dst in pairs:
-            if src and dst and dst.lower() not in {v.lower() for v in want.values()}: want[src] = dst
+    want = _nomi_export(rows)
     for f in sorted(os.listdir(DIR_PRONTE)):                       # foto senza retro letto: anche loro, col loro nome
         if re.fullmatch(r'CS_\d{4}\.png', f) and f[:-4] not in want: want[f[:-4]] = f[:-4]
     os.makedirs(DIR_EXPORT, exist_ok=True)
