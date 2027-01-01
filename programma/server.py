@@ -122,13 +122,13 @@ def folder_stats():
     """(foto in archivio, numero CS più alto). Fronte e retro contano come una foto sola;
     un retro senza il suo fronte conta come una foto."""
     try:
-        fs = [f for f in os.listdir(DIR_PRONTE) if f.lower().endswith('.png')]
+        names = [f[:-4] for f in os.listdir(DIR_PRONTE) if f.lower().endswith('.png')]
     except OSError:
         return 0, 0
-    fronts = {f[:7] for f in fs if _re.fullmatch(r'CS_\d{4}\.png', f)}
-    orphans = [f for f in fs if LY.mentions_back(f) and not (_re.match(r'CS_\d{4}', f) and f[:7] in fronts)]   # (5.03)
-    nums = [int(_re.match(r'CS_(\d{4})', f).group(1)) for f in fs if _re.match(r'CS_\d{4}', f)]
-    return len(fronts) + len(orphans), (max(nums) if nums else 0)
+    fronts = {n for n in names if core.FRONTE.fullmatch(n)}
+    orphans = sum(1 for n in names if LY.mentions_back(n) and LY.front_of(n) not in fronts)
+    nums = (int(m[1]) for n in names if (m := core.FRONTE.fullmatch(LY.front_of(n))))
+    return len(fronts) + orphans, max(nums, default=0)
 
 
 # ------------------------------------------------------------------ stato condiviso

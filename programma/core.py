@@ -2724,6 +2724,7 @@ def _label(d):
 # (5.32) IL NOME SCRITTO A MANO sulla scheda di una foto o di un fotogramma ({"CS_0012": "Nonna al mare"}). Il file in 'cut' tiene
 # il suo numero, che serve ad abbinare fronte, retro, grezzo e originale; il nome va nelle copie di 'cut/named' (hard link) e di 'export'
 NOMI_FILE = LY.path(OUT, 'names'); _NOMI_LOCK = threading.Lock(); _NOMI_FATTI = {}
+FRONTE = re.compile(r'CS_(\d{4,})')  # 04d completa a sinistra, dopo CS_9999 le cifre aumentano
 NOMINABILE = re.compile(r'CS_\d{4,}|R\d{4}_\d{2,3}')
 
 
@@ -2965,20 +2966,20 @@ def sync_metadata(is_busy=lambda: False):
     for f in files:                                # prima i retro: il fronte prende la data dal retro gia' aggiornato
         if not f.endswith('.png') or f.endswith('.tmp.png'): continue
         nm = f[:-4]; p = os.path.join(DIR_PRONTE, f)
-        if not (re.fullmatch(r'CS_\d{4}', nm) or LY.is_back(nm)): continue   # (5.03)
+        if not (FRONTE.fullmatch(nm) or LY.is_back(nm)): continue   # (5.03)
         if is_busy(): break
         seen.add(f)
         try:
             mt = os.path.getmtime(p)
             bk = ''
-            if re.fullmatch(r'CS_\d{4}', nm):
+            if FRONTE.fullmatch(nm):
                 for suf in LY.back_suffixes():   # (5.03)
                     q = os.path.join(DIR_PRONTE, nm + suf + '.png')
                     if os.path.exists(q): bk = f'{os.path.getmtime(q):.0f}'; break
             im_ = iptc.impronta(nm); key = f'{mt:.0f}|{bk}' + (f'|i{im_}' if im_ else '')
             if cache['f'].get(f) == key: continue
             with FILE_LOCK:                        # (5.02) fronti: XMP + Description insieme (solo pezzi di testo)
-                if re.fullmatch(r'CS_\d{4}', nm): _png_set_texts(p, _front_meta_texts(nm, p))
+                if FRONTE.fullmatch(nm): _png_set_texts(p, _front_meta_texts(nm, p))
                 else: engine.png_set_xmp(p, iptc.finale(nm, back_xmp(nm), iptc.leggi_file(p)))
             cache['f'][f] = key; done += 1
         except Exception:
@@ -3026,8 +3027,8 @@ def export_file(src, dst, fmt, bit=16, dpi_max=0):
         d = json.loads(t.get('SCN') or '{}')
     except Exception:
         d = {}
-    xmp = t.get('XML:com.adobe.xmp') or (front_xmp(nm, d) if re.fullmatch(r'CS_\d{4}', nm) else back_xmp(nm, d, t.get('Description') or ''))
-    if re.fullmatch(r'CS_\d{4}', nm):
+    xmp = t.get('XML:com.adobe.xmp') or (front_xmp(nm, d) if FRONTE.fullmatch(nm) else back_xmp(nm, d, t.get('Description') or ''))
+    if FRONTE.fullmatch(nm):
         nd = d.get('fdeep') or {}; date = photo_date(nd, _back_scn(nm)); desc = front_description(nd) if nd else ''
     else:
         date = engine.scn_date(d); desc = t.get('Description') or ''
@@ -3188,7 +3189,7 @@ def sync_exports(rows, is_busy=lambda: False):
         for src, dst in pairs:
             if src and dst and dst.lower() not in {v.lower() for v in want.values()}: want[src] = dst
     for f in sorted(os.listdir(DIR_PRONTE)):                       # foto senza retro letto: anche loro, col loro nome
-        if re.fullmatch(r'CS_\d{4}\.png', f) and f[:-4] not in want: want[f[:-4]] = f[:-4]
+        if f.endswith('.png') and FRONTE.fullmatch(f[:-4]) and f[:-4] not in want: want[f[:-4]] = f[:-4]
     os.makedirs(DIR_EXPORT, exist_ok=True)
     man_p = LY.path(OUT, 'export_index')   # (5.03) en: .scn/export_index.json
     try:
@@ -3203,7 +3204,7 @@ def sync_exports(rows, is_busy=lambda: False):
         if not os.path.exists(sp): continue
         dp = os.path.join(DIR_EXPORT, dst + ext)
         bk = ''
-        if re.fullmatch(r'CS_\d{4}', src):                      # il fronte prende data e testo dal suo retro
+        if FRONTE.fullmatch(src):                      # il fronte prende data e testo dal suo retro
             for suf in LY.back_suffixes():   # (5.03)
                 q = os.path.join(DIR_PRONTE, src + suf + '.png')
                 if os.path.exists(q): bk = f'{os.path.getmtime(q):.0f}'; break
@@ -3585,8 +3586,8 @@ def _back_places(front):
 
 
 def _front_files():
-    import re
-    return [f for f in sorted(os.listdir(DIR_PRONTE)) if re.fullmatch(r'CS_\d{4}\.png', f)]
+    files = [f for f in os.listdir(DIR_PRONTE) if f.endswith('.png') and FRONTE.fullmatch(f[:-4])]
+    return sorted(files, key=lambda f: int(f[3:-4]))
 
 
 _CHECKED = {}                      # file -> (mtime, chiave) gia' a posto: il controllo periodico non riapre 600 PNG
@@ -6323,9 +6324,7 @@ def ocr_backfill(is_busy=lambda: False, deep_too=True, on_front=None):
 _mask_cache = {}
 def folder_fronts():
     """tutti i fronti già nella cartella (CS_0001.png …), dal più recente"""
-    import re
-    names = [f[:-4] for f in os.listdir(DIR_PRONTE) if re.fullmatch(r'CS_\d{4}\.png', f)]
-    return sorted(names, reverse=True)
+    return [f[:-4] for f in reversed(_front_files())]
 
 def front_mask(name):
     """maschera della forma a 0,1 mm/px: dalla cartella 'forme' se c'è, altrimenti dalla trasparenza del PNG"""

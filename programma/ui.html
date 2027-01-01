@@ -4360,6 +4360,7 @@ $('#dpiIn').addEventListener('focus',e=>e.target.select());
 /* contatore */
 function setCounter(n, anim){
   const box=$('#flips'); const digits=String(Math.max(0,n)).padStart(4,'0').split('');
+  while(box.children.length>digits.length+1) box.lastElementChild.remove();
   while(box.children.length<digits.length+1){ const d=document.createElement('div'); d.className='flip'; d.textContent='0'; box.appendChild(d) }
   digits.forEach((c,i)=>{ const el=box.children[i+1]; if(el.textContent!==c){ if(anim){ el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); setTimeout(()=>el.textContent=c,150) } else el.textContent=c } });
   S.counter=n; trayCount();
