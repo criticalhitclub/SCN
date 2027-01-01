@@ -3063,8 +3063,9 @@ def export_file(src, dst, fmt, bit=16, dpi_max=0):
             except Exception as e:
                 log_line(f'esporta {nm}: rettangolo pieno non riuscito ({e}): fondo bianco')
         if img.mode in ('RGBA', 'LA'):
-            bgc = Image.new(img.mode[:-1] if img.mode != 'LA' else 'L', img.size, 255)
-            bgc.paste(img.convert(img.mode[:-1] if img.mode != 'LA' else 'L'), mask=img.getchannel('A')); img = bgc
+            bgc = Image.new(img.mode[:-1], img.size, 'white')
+            bgc.paste(img.convert(bgc.mode), mask=img.getchannel('A'))
+            img = bgc
         piccola(img).save(tmp, 'JPEG', quality=95, subsampling=0, xmp=xmp.encode('utf-8'), **kw)
     elif fmt == 'tiff':
         piccola(img).save(tmp, 'TIFF', compression='tiff_adobe_deflate', tiffinfo={700: xmp.encode('utf-8')}, **kw)
