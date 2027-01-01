@@ -216,8 +216,22 @@ def _persone():
     except Exception: return {}
 
 
+def firma(st):
+    """Una rotazione può cadere nello stesso secondo della copia precedente."""
+    return f'{st.st_mtime_ns}:{st.st_size}'
+
+
+def chiave_copia(foto, retro, opzioni, voce):
+    """Aggiorna anche il vecchio indice a secondi interi senza riscrivere tutte le copie."""
+    key = f'{firma(foto)}|{firma(retro) if retro else ""}|{opzioni}'
+    if voce and isinstance(voce.get('key'), str) and ':' not in voce['key'].split('|', 1)[0]:
+        bk = f'{retro.st_mtime:.0f}' if retro else ''
+        if voce['key'] == f'{foto.st_mtime:.0f}|{bk}|{opzioni}': voce['key'] = key
+    return key
+
+
 def _scn(p):
-    try: mt = os.path.getmtime(p)
+    try: mt = firma(os.stat(p))
     except OSError: return {}
     if _MEM.get(p, (0,))[0] != mt: _MEM[p] = (mt, _core()._png_scn(p, full=True))
     return _MEM[p][1]
@@ -470,15 +484,17 @@ def allinea(c, radice, ix, fermo=lambda: False, segna=lambda op, **k: None):
     for q, (src, come, _s, _n, e) in pl.items():
         if fermo(): break
         STATO['fatti'] += 1
-        try: mt = os.path.getmtime(src)
+        try: stato = os.stat(src)
         except OSError: continue
-        if 0 <= time.time() - mt < 2: _SV.set(); continue      # appena scritta (o ancora in scrittura): al giro dopo
-        n0 = q.split('|')[0]; bk = ''
+        if 0 <= time.time() - stato.st_mtime < 2: _SV.set(); continue      # appena scritta (o ancora in scrittura): al giro dopo
+        n0 = q.split('|')[0]; bk = None
         if not come[3] and come[0] != 'png' and not LY.is_back(n0):                          # il fronte prende data e testo dal suo retro
             b = next((x for x in (os.path.join(k.DIR_PRONTE, n0 + s + '.png') for s in LY.back_suffixes()) if os.path.exists(x)), '')
-            bk = f'{os.path.getmtime(b):.0f}' if b else ''
+            if b: bk = os.stat(b)
         import iptc; im = iptc.impronta(n0)                      # (5.33) i campi di INFO: cambiati quelli, la copia si rifa'
-        key = f'{mt:.0f}|{bk}|{come[0]}|{come[1]}|{come[2]}' + (f'|i{im}' if im else ''); r = ix.get(q); v = _P(radice, meta[q])
+        r = ix.get(q); v = _P(radice, meta[q])
+        opzioni = f'{come[0]}|{come[1]}|{come[2]}' + (f'|i{im}' if im else '')
+        key = chiave_copia(stato, bk, opzioni, r)
         if r and r['key'] == key and r['file'] == meta[q] and os.path.lexists(v): continue
         t = ''
         try:
@@ -491,7 +507,7 @@ def allinea(c, radice, ix, fermo=lambda: False, segna=lambda op, **k: None):
             elif come[0] != 'png' or come[2]: k.export_file(src, t, *come[:3])
             else: shutil.copyfile(src, t)
             with open(t, 'r+b') as fh: os.fsync(fh.fileno())
-            if os.path.getmtime(src) != mt: _togli_tmp(t); _SV.set(); continue               # la foto e' cambiata intanto: al giro dopo
+            if firma(os.stat(src)) != firma(stato): _togli_tmp(t); _SV.set(); continue       # la foto e' cambiata intanto: al giro dopo
             st = os.stat(t); h = _imp(t)
             if not r:                                          # c'e' gia', identica, ma l'indice non lo sapeva: si tiene quella
                 g = [base[q] + e] + [f'{base[q]} ({i}){e}' for i in range(2, 30)]; mie = {_k(x['file']) for x in ix.values()}

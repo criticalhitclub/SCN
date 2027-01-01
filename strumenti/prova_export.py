@@ -22,6 +22,8 @@ def setUpModule():
         shutil.copy(f, tmp.name)
     sys.path.insert(0, tmp.name)
     import core
+    if not Path(core.OUT).is_relative_to(tmp.name):
+        raise RuntimeError('Expected a temporary archive')
 
 
 class FileWorkflows(unittest.TestCase):
@@ -56,6 +58,59 @@ class FileWorkflows(unittest.TestCase):
         self.assertEqual(core.DOC['pages'], [])
         finished = [v for k, v in self.events.queue if k == 'feeder_done']
         self.assertEqual([v['pages'] for v in finished], [3])
+
+    def test_quick_edits_refresh_exports_and_folder(self):
+        import json
+        import os
+        import copie
+        import layout as LY
+        from PIL import Image
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.dict(core.EXPORT, formato='jpeg'))
+        src = Path(core.DIR_PRONTE, 'CS_0001.png')
+        back = src.with_name(LY.back_name(src.stem) + '.png')
+        rows = [(back.stem, src.stem, '')]
+        for p in (src, back):
+            Image.new('L', (180, 120), 100).save(p, dpi=(300, 300))
+            os.utime(p, (1700000000, 1700000000))
+        folder = dict(copie.leggi(), dest=str(root), nome='{number}', retri='no')
+        ix = {}
+        self.assertEqual(core.sync_exports(rows), 2)
+        copie.allinea(folder, str(root), ix)
+        # A first run on the old index must leave existing copies untouched.
+        index = Path(LY.path(core.OUT, 'export_index'))
+        entries = json.loads(index.read_text(encoding='utf-8'))
+        entries[src.stem]['key'] = '1700000000|1700000000|jpeg'
+        index.write_text(json.dumps(entries), encoding='utf-8')
+        ix[src.stem + '|p']['key'] = '1700000000|1700000000|jpeg|16|0'
+        with patch.object(core, 'export_file', wraps=core.export_file) as write:
+            self.assertEqual(core.sync_exports(rows), 0)
+            copie.allinea(folder, str(root), ix)
+            write.assert_not_called()
+        self.assertIsNotNone(core.png_rotate_fast(str(src), 1))
+        os.utime(src, (1700000000.2, 1700000000.2))
+        self.assertEqual(core.sync_exports(rows), 1)
+        copie.allinea(folder, str(root), ix)
+        for directory in (Path(core.DIR_EXPORT), root):
+            with Image.open(directory / 'CS_0001.jpg') as img:
+                self.assertEqual(img.size, (120, 180))
+        os.utime(back, (1700000000.3, 1700000000.3))
+        self.assertEqual(core.sync_exports(rows), 2)
+        with patch.object(core, 'export_file', wraps=core.export_file) as write:
+            copie.allinea(folder, str(root), ix)
+            self.assertEqual(write.call_count, 1)
+            copie.allinea(folder, str(root), ix)
+            self.assertEqual(core.sync_exports(rows), 0)
+            self.assertEqual(write.call_count, 1)
+        # A parità di orario, anche una diversa dimensione su disco deve invalidare la copia.
+        stamp = src.stat().st_mtime_ns
+        Image.new('L', (200, 200), 60).save(src, dpi=(300, 300))
+        os.utime(src, ns=(stamp, stamp))
+        self.assertEqual(core.sync_exports(rows), 1)
+        copie.allinea(folder, str(root), ix)
+        with Image.open(root / 'CS_0001.jpg') as img:
+            self.assertEqual(img.size, (200, 200))
 
     def test_general_export_still_reports_skips(self):
         import pdfout
