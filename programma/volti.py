@@ -363,14 +363,43 @@ def public():
 
 
 # ----------------------------------------------------------------------------- quello che vede l'interfaccia
-def state():
+PER_PAGINA = 26
+
+
+def _gruppi(ix, solo=None):
+    groups = {}
+    for fid, f in ix['facce'].items():
+        if f.get('no') or not f.get('g') or (solo is not None and f['g'] != solo): continue
+        groups.setdefault(f['g'], []).append((fid, f))
+    return groups
+
+
+def _pagina(fs, page):
+    """Un ordinamento stabile anche a pari qualità. Se l'ultima pagina si svuota si torna alla precedente."""
+    fs.sort(key=lambda x: (-x[1].get('px', 0) * x[1].get('q', 0), x[1]['foto'], x[0]))
+    n = len(fs)
+    if type(page) is not int: page = 0
+    page = max(0, min(page, (n - 1) // PER_PAGINA))
+    start = page * PER_PAGINA
+    return dict(n=n, foto=len({f['foto'] for _, f in fs}), page=page, start=start,
+                facce=[dict(id=fid, foto=f['foto']) for fid, f in fs[start:start + PER_PAGINA]])
+
+
+def pagina(g, page):
+    """Sfoglia solo il gruppo richiesto, senza rifare i confronti tra persone."""
+    if not isinstance(g, str) or not g: return None
+    with _LOCK:
+        ix = _load()
+    fs = _gruppi(ix, g).get(g)
+    return _pagina(fs, page) if fs else None
+
+
+def state(pagine=None):
+    if not isinstance(pagine, dict): pagine = {}
     with _LOCK:
         ix = _load()
     cen = _centroids(ix)
-    groups = {}
-    for fid, f in ix['facce'].items():
-        if f.get('no') or not f.get('g'): continue
-        groups.setdefault(f['g'], []).append({'id': fid, 'foto': f['foto'], 'px': f.get('px', 0), 'q': f.get('q', 0)})
+    groups = _gruppi(ix)
     gids = [g for g in groups if g in cen]
     forse = {}
     no = {tuple(sorted(x)) for x in ix.get('diversi') or []}       # (4.7) "non sono la stessa persona": non si ripropone
@@ -388,9 +417,8 @@ def state():
                 forse[g] = {'id': gids[j], 'sim': round(float(S[i, j]), 2)}; break
     out = []
     for g, fs in groups.items():
-        fs.sort(key=lambda x: (-x['px'] * x['q'], x['foto']))
-        out.append({'id': g, 'nome': (ix['gruppi'].get(g) or {}).get('nome', ''), 'n': len(fs), 'foto': len({x['foto'] for x in fs}),
-                    'facce': [{'id': x['id'], 'foto': x['foto']} for x in fs[:60]], 'forse': forse.get(g)})
+        out.append(dict(id=g, nome=(ix['gruppi'].get(g) or {}).get('nome', ''), forse=forse.get(g),
+                        **_pagina(fs, pagine.get(g, 0))))
     out.sort(key=lambda x: (-(1 if x['nome'] else 0), -x['n'], x['id']))
     ph = _photos()
     # (4.6) tutte le foto dell'archivio, per le miniature: quante facce ha ognuna, -1 se e' ancora da guardare

@@ -1146,10 +1146,15 @@ body.docs #bRecut,body.docs #bPdf,body.docs #bPpl{display:none}
 .pface{position:relative;width:66px;height:66px;border:var(--line2);background:#000;cursor:pointer}
 .pface img{width:100%;height:100%;display:block;object-fit:cover;-webkit-user-drag:none}
 .pface .px{position:absolute;right:0;top:0;display:none}
-.pface:hover .px{display:flex}
+.pface:hover .px,.pface:focus-within .px{display:flex}
 .pface .px button{width:19px;height:19px;background:var(--ink);color:var(--paper);font:700 11px/1 var(--mono);border:0;cursor:pointer}
 .pface .px button:hover{background:var(--acc);color:#fff}
-.pmore{font:600 10.5px var(--mono);color:var(--mute);align-self:center;padding:0 6px}
+.pnav{display:flex;align-items:center;gap:8px;font:600 11px/1 var(--mono);font-variant-numeric:tabular-nums}
+.pnav .pbtn{font-size:16px;justify-content:center;min-width:32px}
+.pnav .pbtn:disabled{opacity:.35;cursor:default}
+.pface .popen{display:block;width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer}
+.pbody button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media(max-width:620px){.pg{grid-template-columns:minmax(0,1fr)}}
 /* (4.3) pannello pellicola: le parti che aspettano l'anteprima */
 .fsec.wait{opacity:.32;pointer-events:none}
 .fctl.scroll::-webkit-scrollbar{width:6px}.fctl.scroll::-webkit-scrollbar-thumb{background:var(--ink)}.fctl.scroll::-webkit-scrollbar-track{background:var(--paper2)}
@@ -1205,7 +1210,9 @@ body.docs #bRecut,body.docs #bPdf,body.docs #bPpl{display:none}
 .pt.todo:not(.ok){opacity:.75}
 .pt:not(.ok):not(.bad),.pface:not(.ok):not(.bad){animation:ptwait 1.4s steps(2,end) infinite}@keyframes ptwait{50%{background-color:#444}}
 .pt.bad,.pface.bad{background:#2a2a2a linear-gradient(45deg,transparent calc(50% - 1px),#666 calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}  /* (5.0) miniatura che non arriva: croce, niente buco */
-.psheet .pt{cursor:pointer}
+.psheet .pt{padding:0;border:0;cursor:pointer}
+.psheet .pt:disabled{cursor:default}
+.psheet .pt:focus-visible{outline-offset:-2px;opacity:1;filter:none}
 /* ---------- (4.24) CUT LAB: lo scontorno di UNA foto, regolato a mano, con l'anteprima */
 .mbox.labbox{width:min(1400px,96vw);height:min(900px,94vh)}
 .labbody{display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
@@ -5733,7 +5740,31 @@ let PPL=null, pplFrom=null, pplOnce=false;
 const pplEsc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const pplApi = (action, extra) => fetch('/api/volti',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action}, extra||{}))}).then(r=>r.json()).catch(()=>null);
 const pplLabel = g => g.nome || ('person '+g.id.slice(1));
-async function pplDo(action, extra, fly){ const r=await pplApi(action, extra); if(r && r.ok===false && r.error==='busy') return toast('WAIT: STILL LOOKING AT THE PHOTOS'); if(r && r.gruppi){
+// Un cambio di nome o una correzione in corso si conclude prima di sfogliare il gruppo.
+let pplQueue=Promise.resolve();
+function pplDo(action, extra, fly){
+  const run=()=>pplRun(action, extra, fly); return pplQueue=pplQueue.then(run, run)
+}
+async function pplRun(action, extra, fly){
+  const pagine={};
+  if(action!=='page') for(const g of PPL?.gruppi||[]) if(g.page) pagine[g.id]=g.page;
+  const r=await pplApi(action, {...extra,pagine});
+  if(!r) return toast('No answer from the app');
+  if(r.error==='busy') return toast('WAIT: STILL LOOKING AT THE PHOTOS');
+  if(action==='page'){
+    const g=PPL?.gruppi.find(x=>x.id===extra.g), row=$('#pplBody .pg[data-g="'+CSS.escape(extra.g)+'"]');
+    if(!r.group||!g) return pplRun('state');
+    if(!row||PPL.running||pplFrom) return;
+    const focus=row.querySelector('.pnav')?.contains(document.activeElement);
+    Object.assign(g,r.group);
+    row.querySelector('.pf').innerHTML=pplFaces(g);
+    row.querySelector('.pm').textContent=pplCount(g);
+    row.querySelector('.pnav')?.remove();
+    row.querySelector('.pm').insertAdjacentHTML('afterend',pplNav(g));
+    if(focus) (row.querySelector('.pnav [data-step="'+extra.step+'"]:enabled')||row.querySelector('.pnav button:enabled,.popen'))?.focus({preventScroll:true});
+    return
+  }
+  if(r.gruppi){
   // (4.6) finita la ricerca: le facce apparse nella striscia volano nei loro gruppi
   const from = {}; if(fly) document.querySelectorAll('#pplStrip .pf1').forEach(d=>{ from[d.dataset.f]=d.getBoundingClientRect() });
   PPL=r; pplPaint(); if(fly) pplFly(from) } }
@@ -5764,16 +5795,24 @@ function pplFoot(){ const p=PPL||{}; const b=$('#pplScan');
     (p.foto? `${quanti(p.facce,'face')} in ${quanti(p.foto,'photo')}` : 'no photo looked at yet') + (p.da_fare? ` · ${p.da_fare} new to look at` : '');
   b.textContent = p.running? 'stop' : (p.da_fare || !p.foto? (p.ready===false? 'find faces (first time: 39 MB download)' : 'find faces') : 'up to date');
   b.disabled = !p.running && !p.da_fare && !!p.foto }
+const pplCount=g=>`${quanti(g.n,'face')} · ${quanti(g.foto,'photo')}`;
+function pplFaces(g){
+  return g.facce.map(f=>`<div class="pface" draggable="true" data-f="${f.id}" data-foto="${pplEsc(f.foto)}" title="${pplEsc(f.foto)} · click: open the photo · drag onto another group to move it"><button class="popen" aria-label="${pplEsc(f.foto)}"><img src="/volto/${f.id}.jpg" loading="lazy" alt="" onload="this.closest('.pface').classList.add('ok')" onerror="this.closest('.pface').classList.add('bad')"></button><span class="px"><button data-x="split" title="Not this person: gives this face a group of its own">≠</button><button data-x="noface" title="Not a face: remove it">✕</button></span></div>`).join('')
+}
+function pplNav(g){
+  if(g.n<=g.facce.length) return '';
+  const end=g.start+g.facce.length;
+  const arrow=(step,title,label,off)=>`<button class="pbtn" data-step="${step}" title="${title}" aria-label="${title}"${off||PPL.running||pplFrom?' disabled':''}>${label}</button>`;
+  return `<div class="pnav">${arrow(-1,'Previous faces','←',!g.start)}<span aria-live="polite">${g.start+1}–${end} / ${g.n}</span>${arrow(1,'Next faces','→',end>=g.n)}</div>`
+}
 function pplRow(g){
-  const fs = g.facce.slice(0, 26).map(f=>`<div class="pface" draggable="true" data-f="${f.id}" data-foto="${pplEsc(f.foto)}" title="${pplEsc(f.foto)} · click: open the photo · drag onto another group to move it"><img src="/volto/${f.id}.jpg" loading="lazy" alt="" onload="this.parentNode.classList.add('ok')" onerror="this.parentNode.classList.add('bad')"><span class="px"><button data-x="split" title="Not this person: gives this face a group of its own">≠</button><button data-x="noface" title="Not a face: remove it">✕</button></span></div>`).join('');
-  const more = g.n>26? `<span class="pmore">+${g.n-26}</span>` : '';
   const fo = g.forse && PPL.gruppi.find(x=>x.id===g.forse.id);
   const sug = fo? `<button class="pbtn hot" data-a="yes" data-b="${fo.id}" title="SCN thinks these two groups may be the same person (likeness ${g.forse.sim}). Look at the faces, then decide.">maybe the same as ${pplEsc(pplLabel(fo))} · merge</button><button class="pbtn" data-a="no" data-b="${fo.id}" title="Not the same person: SCN stops proposing these two together">not the same</button>` : '';
   return `<div class="pg${pplFrom===g.id?' from':''}${pplFrom && pplFrom!==g.id?' pick':''}" data-g="${g.id}"><div class="pl">
     <input value="${pplEsc(g.nome)}" placeholder="${pplEsc(pplLabel(g))} · write a name" spellcheck="false" maxlength="80">
-    <span class="pm">${g.n} face${g.n===1?'':'s'} · ${g.foto} photo${g.foto===1?'':'s'}</span>
+    <span class="pm">${pplCount(g)}</span>${pplNav(g)}
     <div class="pa">${pplFrom===g.id? '<button class="pbtn" data-a="cancel">cancel</button>' : '<button class="pbtn" data-a="from" title="Then click the group this one belongs to">merge into…</button>'}${sug}</div></div>
-    <div class="pf">${fs}${more}</div></div>` }
+    <div class="pf">${pplFaces(g)}</div></div>` }
 function pplPaint(){ const b=$('#pplBody'), p=PPL; pplFoot(); if(!p){ b.innerHTML=''; return }
   const keep = b.scrollTop;
   const big = p.gruppi.filter(g=>g.n>1 || g.nome), one = p.gruppi.filter(g=>g.n===1 && !g.nome);
@@ -5782,7 +5821,7 @@ function pplPaint(){ const b=$('#pplBody'), p=PPL; pplFoot(); if(!p){ b.innerHTM
   // (4.6) l'archivio in miniatura: in cima mentre guarda (con le facce che compaiono), sotto i gruppi da fermo
   const tt=p.tutte||[];
   const sheet = tt.length? `<div class="plive"><div class="plh">your archive<span id="pplArc">${quanti(tt.length,'photo')} · ${tt.filter(x=>x[1]>0).length} with faces · ${tt.filter(x=>x[1]<0).length} to look at</span></div>
-    <div class="psheet" id="pplSheet">${tt.map(([n,c])=>`<i class="pt${c<0?' todo':''}${c===0?' none':''}" data-n="${pplEsc(n)}" title="${pplEsc(n)}${c>0?' · '+c+' face'+(c>1?'s':''):''}"><img src="/thumb/${encodeURIComponent(n)}" loading="lazy" decoding="async" alt="" onload="this.parentNode.classList.add('ok')" onerror="this.parentNode.classList.add('bad')">${c>0?`<b>${c}</b>`:''}</i>`).join('')}</div>
+    <div class="psheet" id="pplSheet">${tt.map(([n,c])=>`<button class="pt${c<0?' todo':''}${c===0?' none':''}" data-n="${pplEsc(n)}" aria-label="${pplEsc(n)}"${p.running||pplFrom?' disabled':''} title="${pplEsc(n)}${c>0?' · '+c+' face'+(c>1?'s':''):''}"><img src="/thumb/${encodeURIComponent(n)}" loading="lazy" decoding="async" alt="" onload="this.parentNode.classList.add('ok')" onerror="this.parentNode.classList.add('bad')">${c>0?`<b>${c}</b>`:''}</button>`).join('')}</div>
     ${p.running? `<div class="plh">faces found while looking<span id="pplFound">0</span></div><div class="pstrip" id="pplStrip"><span class="pnote pempty">…</span></div>` : ''}</div>` : '';
   if(p.running) h += sheet;
   if(!p.gruppi.length && !p.running) h += `<div class="pnote">${p.foto? 'No face found in the photos looked at so far.' : 'Press FIND FACES to start. It takes about half a second per photo.'}</div>`;
@@ -5792,15 +5831,19 @@ function pplPaint(){ const b=$('#pplBody'), p=PPL; pplFoot(); if(!p){ b.innerHTM
   b.innerHTML = h; b.scrollTop = keep; $('#pplSub').textContent = big.length? `${big.length} group${big.length===1?'':'s'}` : '';
   const o=$('#pplOnce'); if(o) o.onclick=()=>{ pplOnce=!pplOnce; pplPaint() } }
 $('#pplBody').addEventListener('click', e=>{
+  const t=e.target.closest('.pt'); if(t && !pplFrom && !PPL.running) return post('/api/open', {name:t.dataset.n});
   const row=e.target.closest('.pg'); if(!row) return; const g=row.dataset.g;
+  const nav=e.target.closest('.pnav');
+  if(nav){ const b=e.target.closest('button'); if(b&&!b.disabled){
+    const step=Number(b.dataset.step), page=PPL.gruppi.find(x=>x.id===g).page+step;
+    return pplDo('page', {g,page,step}) } return }
   const x=e.target.closest('[data-x]'); if(x){ e.stopPropagation(); click(1500,.02); return pplDo(x.dataset.x, {f:x.closest('.pface').dataset.f}) }
   const a=e.target.closest('[data-a]');
   if(a){ click(1500,.02); if(a.dataset.a==='from'){ pplFrom=g; return pplPaint() } if(a.dataset.a==='cancel'){ pplFrom=null; return pplPaint() }
     if(a.dataset.a==='yes'){ pplFrom=null; return pplDo('merge', {a:g, b:a.dataset.b}) }
     if(a.dataset.a==='no'){ pplFrom=null; return pplDo('diversi', {a:g, b:a.dataset.b}) } }
   if(pplFrom && pplFrom!==g && !e.target.closest('input')){ const from=pplFrom; pplFrom=null; clunk(); return pplDo('merge', {a:from, b:g}) }
-  const f=e.target.closest('.pface'); if(f && !pplFrom) return post('/api/open', {name:f.dataset.foto});
-  const t=e.target.closest('.pt'); if(t && !(PPL&&PPL.running)) post('/api/open', {name:t.dataset.n}) });
+  const f=e.target.closest('.pface'); if(f && !pplFrom) return post('/api/open', {name:f.dataset.foto}) });
 $('#pplBody').addEventListener('change', e=>{ const i=e.target.closest('.pg input'); if(i) pplDo('name', {g:i.closest('.pg').dataset.g, nome:i.value}) });
 $('#pplBody').addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.matches('.pg input')) e.target.blur() });
 $('#pplBody').addEventListener('dragstart', e=>{ const f=e.target.closest('.pface'); if(f){ e.dataTransfer.setData('text/plain', f.dataset.f); e.dataTransfer.effectAllowed='move' } });
