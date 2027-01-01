@@ -1084,7 +1084,7 @@ def rit_avvia():
     ritocco.spegni(); ritocco.riprendi()
 
 
-def log_rows(limit=3000):
+def log_rows(limit=None):
     """registro.csv (+ righe in attesa) -> le scansioni, dalla piu' recente: data, nome, lato, dpi, misura, tempo, nota,
     e se il file c'e' ancora (le foto spostate in _vecchi restano nel registro ma non si aprono)"""
     rows = []
@@ -1099,21 +1099,26 @@ def log_rows(limit=3000):
         try: return float(x)
         except (TypeError, ValueError): return 0.0
     out = []; seen = set()
-    import iptc; mie = iptc.leggi()['foto']; nomi = core.nomi_load()                        # (5.33) titolo ed etichette accanto alla foto
-    for r in reversed(rows[-limit:]):
-        r = r + [''] * (12 - len(r))
+    import iptc; mie = iptc._foto(); nomi = core.nomi_load()                            # (5.33) titolo ed etichette accanto alla foto
+    # La ricerca del LOG considera tutte le scansioni, anche quelle fuori dalla pagina mostrata.
+    total = len(rows)
+    while rows and (limit is None or len(out) < limit):
+        r = rows.pop()
+        r.extend([''] * (12 - len(r)))
         nm = r[1].strip(); side = r[2].strip().lower()
         film = side.startswith('pellicola')
         if film: fp = film_paths(nm); ok = bool(fp and (os.path.exists(fp[0]) or os.path.exists(fp[1])))
         else: ok = os.path.exists(os.path.join(DIR_PRONTE, nm + '.png'))
         w, hh = num(r[6]), num(r[7])
+        # Come in iptc.di, il retro condivide le etichette del fronte ma non il titolo.
+        dati = mie.get(LY.front_of(nm)) or {}
         out.append({'t': r[0][:19], 'n': nm, 'side': 'film' if film else ('back' if side == 'retro' else 'front'),
                     'kind': side.replace('pellicola ', '') if film else '', 'dpi': int(num(r[3])),
                     'mm': [round(w * 25.4), round(hh * 25.4)] if w and hh else None, 'ang': num(r[8]), 'secs': int(num(r[10])),
                     'note': core.old_it_en(' '.join(r[11].split()))[:240], 'ok': ok, 'again': nm in seen,
-                    'tit': '' if side == 'retro' else (mie.get(nm) or {}).get('title') or nomi.get(nm, ''), 'tags': [] if side == 'retro' else (mie.get(nm) or {}).get('keywords') or []})   # (5.01) note dei registri vecchi in inglese
+                    'tit': '' if side == 'retro' else dati.get('title') or nomi.get(nm) or '', 'tags': dati.get('keywords') or []})
         seen.add(nm)
-    return {'rows': out, 'total': len(rows), 'file': core.REGISTRO, 'etichette': iptc.tutte_etichette()}
+    return {'rows': out, 'total': total, 'file': core.REGISTRO, 'etichette': iptc.tutte_etichette()}
 
 
 def film_paths(name):
@@ -2367,6 +2372,13 @@ class Handler(BaseHTTPRequestHandler):
                 h.boxes = nb; h.reviewed = True; h.push('boxes', boxes=h.boxes_json())
             elif p == '/api/log':
                 # (4.9) il registro come pagina dentro SCN (prima si apriva registro.csv in Excel)
+                if 'page' in data:
+                    import ricerca_log
+                    try: pagina = ricerca_log.registro.pagina(data, log_rows)
+                    except (OSError, ValueError, TypeError, csv.Error):
+                        log_line('LOG: ' + traceback.format_exc()[-300:])
+                        return self._send(200, {'error': 'SCN could not read the scan log. Please try again.'})
+                    return self._send(200, pagina)
                 return self._send(200, log_rows())
             elif p == '/api/bugreport':
                 # (4.31) il tasto REPORT: commento + log -> mail al team di SCN, the SCN team (5.0) (in sottofondo: la finestra non aspetta)

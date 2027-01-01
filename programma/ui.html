@@ -394,7 +394,20 @@ svg.ov{position:absolute;inset:0;width:100%;height:100%}
 .lctl input{flex:1;min-width:0;font:600 12px var(--mono);padding:8px 10px;border:var(--line2);background:var(--white);color:var(--ink)}
 .lseg{display:flex;border:var(--line2)}.lseg button{font:700 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:8px 12px;background:var(--white);border:0;border-left:var(--line2);cursor:pointer}
 .lseg button:first-child{border-left:0}.lseg button.on{background:var(--ink);color:var(--white)}
+#logTools{min-width:0}
+#logTools .lctl{flex-wrap:wrap;gap:8px}
+#logTools .lctl input{min-width:170px}
+#logTools .lseg button{white-space:nowrap;letter-spacing:.04em}
+#logFilters[aria-expanded=true],#logFilters.active{background:var(--ink);color:var(--white)}
+#logFields:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;padding:12px 16px 14px;background:var(--paper2);border-bottom:var(--line);max-height:30vh;overflow:auto}
+#logFields label{display:grid;gap:4px;min-width:0;font:600 11px/1.3 var(--mono);color:var(--ink)}
+#logFields input{min-width:0;padding:7px 9px;border:1px solid var(--kf);border-radius:0;background:var(--paper);color:var(--ink);font:500 12px var(--mono)}
+#logFields input.filled{border-color:var(--acc);box-shadow:inset 3px 0 var(--acc)}
+#logTools :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#logBody[aria-busy=true]{cursor:progress;opacity:.65}
+@media(max-width:850px){#logFields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lbody{overflow:auto;padding:0 16px 16px}
+#logPages:not([hidden]){display:flex;align-items:center;gap:10px;white-space:nowrap}#logPages button{padding:0 12px;font-size:16px}
 .lday{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;background:var(--ink);color:var(--white);font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:7px 10px;margin-top:14px}
 .lrow{display:grid;grid-template-columns:56px 64px 120px var(--ltagw,70px) 76px 92px 52px 1fr;gap:0;align-items:center;border:var(--line2);border-top:0;background:var(--white);font:600 11px var(--mono);cursor:pointer}
 .lrow>*{padding:6px 8px;border-left:1px solid rgba(0,0,0,.18);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow>:first-child{border-left:0;padding:3px}
@@ -2985,8 +2998,22 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
 <div class="modal" id="logm">
   <div class="mbox lbox">
     <div class="mtop"><div class="ttl"><b>log</b><span id="logSub"></span></div><button id="logX" title="Close (Esc)">✕</button></div>
-    <div class="lctl"><input id="logQ" type="text" spellcheck="false" autocomplete="off" placeholder="search: name, label, title, date, note…">
+    <div id="logTools">
+    <div class="lctl"><input id="logQ" type="search" spellcheck="false" autocomplete="off" aria-label="Search the scan log" placeholder="search: name, label, title, date, note…">
+      <div class="lseg"><button id="logFilters" aria-expanded="false" aria-controls="logFields" title="Combine filters for photos in the archive">filters<span id="logActive"></span></button><button id="logReset" title="Clear search and filters">clear</button></div>
       <div class="lseg" id="logSeg"><button data-s="" class="on">all</button><button data-s="front">fronts</button><button data-s="back">backs</button><button data-s="film">film</button></div></div>
+    <div id="logFields" hidden>
+      <label><span data-tr>Exact label</span><input data-filter="label" list="logLabels" autocomplete="off"></label>
+      <label><span data-tr>Person</span><input data-filter="person" title="People named in INFO or PEOPLE"></label>
+      <label><span data-tr>Place</span><input data-filter="place" title="Places in INFO or in the photo catalog"></label>
+      <label><span data-tr>Photo date</span><input data-filter="date" placeholder="1958, 1958-07, 1958-07-27" title="Original date in INFO"></label>
+      <label><span data-tr>Event</span><input data-filter="event"></label>
+      <label><span data-tr>Collection or source</span><input data-filter="source"></label>
+      <label><span data-tr>Inventory number</span><input data-filter="inventory"></label>
+      <label><span data-tr>Recognised text</span><input data-filter="ocr" title="Text already read from photos and backs"></label>
+      <datalist id="logLabels"></datalist>
+    </div>
+    </div>
     <div class="lmain"><div class="lbody" id="logBody" tabindex="0"></div>
     <aside class="lside" id="logSide">
       <div class="lsno" id="ipNo"><b>photo data</b><p>Select one or more photos in the list: here you write their labels, title, people, place, author, rights.</p><p>Ctrl + click adds a photo, Shift + click takes all the ones in between, the square next to a day takes the whole day.</p></div>
@@ -3031,7 +3058,9 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
         <div class="ipfoot"><div class="ipm"><span id="ipMsg" role="status"></span><button id="ipUndo" hidden title="Every photo of the last save goes back to how it was">undo</button></div><button class="cgo" id="ipSave" title="Write inside the files only what you changed (Ctrl + Enter)">save</button></div>
       </div>
     </aside></div>
-    <div class="mfoot"><span class="t tm" id="logInfo"></span><div class="right"><button id="logRep" title="Something went wrong? Write it and send: it reaches the SCN team with the technical log. No photos inside.">report a problem</button><button id="logCsv" title="Open {#log} with a spreadsheet program">open the csv</button></div></div>
+    <div class="mfoot"><span class="t tm" id="logInfo"></span>
+      <div id="logPages" hidden><button id="logPrev" title="previous page" aria-label="previous page">‹</button><span class="t tm" id="logPage" aria-live="polite"></span><button id="logNext" title="next page" aria-label="next page">›</button></div>
+      <div class="right"><button id="logRep" title="Something went wrong? Write it and send: it reaches the SCN team with the technical log. No photos inside.">report a problem</button><button id="logCsv" title="Open {#log} with a spreadsheet program">open the csv</button></div></div>
   </div>
 </div>
 <div class="modal" id="labm">
@@ -5061,22 +5090,70 @@ $('#bRead').onclick=()=>{ click(1500,.02); openRead() };
 $('#readX').onclick=()=>$('#readm').classList.remove('on');
 $('#readm').addEventListener('click', e=>{ if(e.target.id==='readm') $('#readm').classList.remove('on') });
 // (4.9) LOG: il registro come pagina, non piu' l'Excel
-let LOG=null, logSide='';
 function logFmtDay(t){ const d=new Date(t.slice(0,10)+'T12:00:00'); return isNaN(d)? t.slice(0,10) : d.toLocaleDateString(({it:'it-IT',fr:'fr-FR',es:'es-ES',de:'de-DE'})[(window.SCN_I18N||{}).lang]||'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) }   // (5.01) la data nella lingua scelta
-function paintLog(){
-  const b=$('#logBody'); if(!LOG){ b.innerHTML='<div class="lempty">loading…</div>'; return }
-  const q=($('#logQ').value||'').trim().toLowerCase();
-  const rows=LOG.rows.filter(r=>(!logSide||r.side===logSide) && (!q || (r.n+' '+r.t+' '+r.note+' '+r.kind+' '+(r.tit||'')+' '+(r.tags||[]).join(' ')).toLowerCase().includes(q)));
-  LOG.vis=[...new Set(rows.slice(0,1500).filter(r=>r.ok).map(r=>nomeId(r.n)).filter(Boolean))]; const su=b.scrollTop;
-  const nF=LOG.rows.filter(r=>r.side==='front').length, nB=LOG.rows.filter(r=>r.side==='back').length, nM=LOG.rows.filter(r=>r.side==='film').length;
-  $('#logSub').textContent=`${quanti(nF,'front')} · ${quanti(nB,'back')} · ${quanti(nM,'film frame')}`;
-  $('#logInfo').textContent= rows.length===LOG.rows.length? quanti(rows.length,'scan') : `${rows.length} of ${quanti(LOG.rows.length,'scan')}`;
-  if(!rows.length){ b.innerHTML='<div class="lempty">nothing found</div>'; return logSelPaint() }
+let LOG=null, logSide='', logPage=0, logSeq=0, logTimer=0;
+const logFields=[...document.querySelectorAll('#logFields input')];
+function logParametri(){
+  const f={q:$('#logQ').value.trim(),side:logSide};
+  let n=0;
+  for(const el of logFields){
+    const v=el.value.trim(); f[el.dataset.filter]=v; el.classList.toggle('filled',!!v); if(v) n++
+  }
+  $('#logActive').textContent=n?' ('+n+')':'';
+  $('#logFilters').classList.toggle('active',n>0);
+  $('#logReset').disabled=!n&&!f.q&&!f.side;
+  return f
+}
+function logPannello(show){
+  $('#logFields').hidden=!show;
+  $('#logFilters').setAttribute('aria-expanded',String(show))
+}
+function logAzzera(){
+  $('#logQ').value=''; for(const el of logFields) el.value='';
+  logSide=''; $('#logSeg').querySelectorAll('button').forEach(y=>y.classList.toggle('on',!y.dataset.s))
+}
+function logCerca(){
+  clearTimeout(logTimer); ++logSeq; logParametri();
+  $('#logBody').inert=true;
+  logTimer=setTimeout(()=>paintLog(true),200)
+}
+async function paintLog(reset=false,page=logPage,refresh=false){
+  clearTimeout(logTimer);
+  const seq=++logSeq, b=$('#logBody'), su=reset||page!==logPage?0:b.scrollTop;
+  if(!LOG){ $('#logPages').hidden=true; $('#logSub').textContent=$('#logInfo').textContent=''; b.innerHTML='<div class="lempty">loading…</div>' }
+  b.setAttribute('aria-busy','true'); b.inert=true;
+  const j=await jpost('/api/log',{page:reset?0:page,filters:logParametri(),version:LOG?.version,refresh});
+  if(seq!==logSeq) return false;
+  b.setAttribute('aria-busy','false'); b.inert=false;
+  if(!j||!j.rows){
+    LOG=null; logFrecce([]);
+    $('#logPages').hidden=true; $('#logSub').textContent=$('#logInfo').textContent='';
+    b.innerHTML='<div class="lempty"><button id="logRetry">try again</button></div>';
+    $('#logRetry').onclick=()=>paintLog(true,0,true);
+    toast(j?.error||'No answer from the app'); return false
+  }
+  if(j.pos){
+    j.pos=new Map(Object.entries(j.pos)); j.vis=[...j.pos.keys()];
+    $('#logLabels').replaceChildren(...j.etichette.slice(0,200).map(t=>new Option(t,t)))
+  } else { j.pos=LOG.pos; j.vis=LOG.vis; j.etichette=LOG.etichette }
+  j.giorni=new Map(Object.entries(j.days).map(([d,g])=>[d,{n:g.n,ids:new Set(g.ids)}]));
+  LOG=j; logPage=j.page;
+  const cnt=j.counts;
+  $('#logSub').textContent=`${quanti(cnt.front,'front')} · ${quanti(cnt.back,'back')} · ${quanti(cnt.film,'film frame')}`;
+  $('#logInfo').textContent=j.matched===j.total?quanti(j.total,'scan'):`${j.matched} of ${quanti(j.total,'scan')}`;
+  logDisegna(su); if(IP) logFrecce(IP.nomi);
+  return true
+}
+function logDisegna(su){
+  const b=$('#logBody'), rows=LOG.rows, pages=Math.ceil(LOG.matched/LOG.size);
+
+  $('#logPages').hidden=pages<=1; $('#logPage').textContent=`${logPage+1} / ${pages}`;
+  $('#logPrev').disabled=logPage===0; $('#logNext').disabled=logPage>=pages-1;
+  if(!rows.length){ b.innerHTML='<div class="lempty">nothing found</div>'; return }
   let html='', day='';
-  const cnt={}; rows.forEach(r=>{ const d=r.t.slice(0,10); cnt[d]=(cnt[d]||0)+1 });
-  for(const r of rows.slice(0,1500)){
+  for(const r of rows){
     const d=r.t.slice(0,10);
-    if(d!==day){ day=d; html+=`<div class="lday"><button class="lq" data-day="${d}" title="Select all the photos of this day"></button><span>${logFmtDay(r.t)}</span><span>${cnt[d]} scan${cnt[d]===1?'':'s'}</span></div>` }
+    if(d!==day){ day=d; html+=`<div class="lday"><button class="lq" data-day="${d}" title="Select all the photos of this day"></button><span>${logFmtDay(r.t)}</span><span>${quanti(LOG.giorni.get(d).n,'scan')}</span></div>` }
     const tag = r.side==='film'? `<span class="ltag film">${pplEsc(({colore:'col neg', bn:'b/w neg', diapo:'slide'})[r.kind]||r.kind||'film')}</span>`   /* (5.01) i tipi del registro sono chiavi italiane */ : `<span class="ltag ${r.side}">${r.side}</span>`;
     const why = !r.ok? (r.again? 'scanned again later' : 'moved or removed') : '';
     const id=r.ok? nomeId(r.n) : '';
@@ -5084,39 +5161,78 @@ function paintLog(){
       <span>${id?'<button class="lq" title="Select this photo"></button>':''}</span><span>${r.ok?`<img loading="lazy" src="/thumb/${encodeURIComponent(r.n)}" alt="">`:''}</span><span>${r.t.slice(11,16)}</span><span class="nm">${pplEsc(r.n)}</span>
       <span class="ltg">${tag}</span><span class="ldp" title="${[r.mm? r.mm[0]+' × '+r.mm[1]+' mm' : '', r.secs? r.secs+' s':''].filter(Boolean).join(' · ')}">${r.dpi? r.dpi+' dpi' : ''}</span>
       <span class="nt">${why? '<b>'+why+'</b>' : ''}${r.tit?`<b class="tt notr">${pplEsc(r.tit)}</b>`:''}${(r.tags||[]).map(t=>`<span class="et notr"><button data-tag="${pplEsc(t)}">${pplEsc(t)}</button></span>`).join('')}<span>${pplEsc(tipoNota(r.note))}</span></span></div>` }   // (5.01) la nota in un pezzo suo: si traduce anche dopo il motivo
-  if(rows.length>1500) html+=`<div class="lempty">+ ${rows.length-1500} older: use the search</div>`;
   b.innerHTML=html; b.scrollTop=su; logSelPaint(); requestAnimationFrame(logTagFit);
 }
 /* (5.02) la colonna del tipo larga quanto il tag piu' lungo nella lingua scelta (DIAPOSITIVA, RÜCKSEITE...), da 70 a 132 px:
    le traduzioni arrivano dopo innerHTML (microtask), quindi si misura al frame dopo. Oltre i 132 px: puntini, la riga non si rompe */
 function logTagFit(){ const b=$('#logBody'); let w=0; b.querySelectorAll('.ltag').forEach(t=>{ w=Math.max(w, t.scrollWidth) });
   b.style.setProperty('--ltagw', Math.min(132, Math.max(70, Math.ceil(w)+21))+'px') }
-async function openLog(scelte){ if(panVa('logm',scelte? {scelte} : {})) return; $('#logm').classList.add('on'); LOG=null; LSEL.clear(); LU=''; IP=null; if(scelte){ $('#logQ').value=''; logSide=''; $('#logSeg').querySelectorAll('button').forEach(y=>y.classList.toggle('on',!y.dataset.s)) } paintLog(); ipPaint();
-  try{ LOG=await (await fetch('/api/log',{method:'POST',body:'{}'})).json() }catch(e){ LOG={rows:[]} } paintLog(); if(!scelte) return;
-  const S2=scelte.map(nomeId).filter(Boolean); await logScegli(S2); const r=S2.length&&$('#logBody').querySelector(`.lrow[data-id="${S2[0]}"]`); if(r) r.scrollIntoView({block:'center'}); if(S2.length) $('#ipEtN').focus() }
-async function logChiudi(){ if(!logChiudi.no && !await ipSalvaSe()){ logChiudi.no=1; setTimeout(()=>logChiudi.no=0,6000); return false } logChiudi.no=0; $('#logm').classList.remove('on'); LSEL.clear(); IP=null; return true }
+function logFrecce(nomi){
+  const v=LOG&&LOG.vis||[], i=v.indexOf(nomi[0]);
+  $('#ipPrev').disabled=i<=0; $('#ipNext').disabled=i<0||i>=v.length-1;
+}
+async function logMostra(id,block){
+  if(!LOG) return;
+  const i=LOG.pos.get(id); if(i===undefined) return;
+  const p=Math.floor(i/LOG.size); if(p!==logPage&&!await paintLog(false,p)) return;
+  const r=$('#logBody').querySelector(`.lrow[data-id="${id}"]`); if(r) r.scrollIntoView({block})
+}
+async function openLog(scelte){
+  if(panVa('logm',scelte? {scelte} : {})) return;
+  $('#logm').classList.add('on'); ++IPQ; LOG=null; LSEL.clear(); LU=''; IP=null; ipPaint();
+  if(scelte){ logAzzera(); logPannello(false) }
+  if(!await paintLog(true,0,true)||!scelte) return;
+  const ids=[...new Set(scelte.map(nomeId).filter(Boolean))];
+  if(ids.length&&await logScegli(ids)){ await logMostra(ids[0],'center'); $('#ipEtN').focus() }
+}
+function logNascondi(){
+  logChiudi.no=0; clearTimeout(logTimer); ++logSeq; ++IPQ; $('#logm').classList.remove('on'); LSEL.clear(); IP=null; LOG=null
+}
+async function logChiudi(){
+  if(!logChiudi.no && !await ipSalvaSe()){ logChiudi.no=1; setTimeout(()=>logChiudi.no=0,6000); return false }
+  logNascondi(); return true
+}
 $('#bLog').onclick=()=>{ click(1500,.02); openLog() };
 $('#logX').onclick=()=>logChiudi();
 $('#logm').addEventListener('click', e=>{ if(e.target.id==='logm') logChiudi() });
-$('#logQ').addEventListener('input', paintLog);
-$('#logQ').addEventListener('keydown', e=>{ if(e.key==='Escape') logChiudi() });
-$('#logSeg').onclick=e=>{ const x=e.target.closest('button'); if(!x) return; logSide=x.dataset.s; $('#logSeg').querySelectorAll('button').forEach(y=>y.classList.toggle('on', y===x)); paintLog() };
+$('#logPrev').onclick=()=>paintLog(false,logPage-1);
+$('#logNext').onclick=()=>paintLog(false,logPage+1);
+$('#logFilters').onclick=()=>{ logPannello($('#logFields').hidden); if(!$('#logFields').hidden) logFields[0].focus() };
+$('#logReset').onclick=()=>{ logAzzera(); $('#logQ').focus(); paintLog(true) };
+for(const el of [$('#logQ'),...logFields]){
+  el.addEventListener('input',logCerca);
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); paintLog(true) } })
+}
+
+$('#logSeg').onclick=e=>{ const x=e.target.closest('button'); if(!x) return; logSide=x.dataset.s; $('#logSeg').querySelectorAll('button').forEach(y=>y.classList.toggle('on', y===x)); paintLog(true) };
 /* (5.33) la scelta nell'elenco, come in una cartella: clic = questa, Ctrl = aggiungi / togli, Shift = tutte in mezzo, quadratino del giorno = tutto il giorno */
 const LSEL=new Set(); let LU='';
 function logSelPaint(){ $('#logBody').querySelectorAll('.lrow').forEach(r=>{ const on=!!r.dataset.id&&LSEL.has(r.dataset.id); r.classList.toggle('sel',on); const x=r.querySelector('.lq'); if(x) x.classList.toggle('on',on) });
-  $('#logBody').querySelectorAll('.lday .lq').forEach(x=>{ const g=logGiorno(x.dataset.day); x.style.visibility=g.length?'':'hidden'; x.classList.toggle('on',!!g.length&&g.every(n=>LSEL.has(n))) }) }
-const logGiorno=d=>{ const q=[]; if(LOG) $('#logBody').querySelectorAll('.lday,.lrow').forEach(r=>{ if(r.classList.contains('lday')) q.g=r.querySelector('.lq').dataset.day===d; else if(q.g&&r.dataset.id&&!q.includes(r.dataset.id)) q.push(r.dataset.id) }); return q };
-async function logScegli(ids){ if(!await ipSalvaSe()) return false; LSEL.clear(); ids.forEach(n=>LSEL.add(n)); if(ids.length===1) LU=ids[0]; logSelPaint(); await ipCarica(); return true }
-$('#logBody').onclick=e=>{ const t=e.target.closest('[data-tag]'); if(t){ $('#logQ').value=t.dataset.tag; return paintLog() }
-  const g=e.target.closest('.lday .lq'); if(g){ click(1500,.02); const d=logGiorno(g.dataset.day), tutte=d.every(n=>LSEL.has(n)); return logScegli(tutte? [...LSEL].filter(n=>!d.includes(n)) : [...new Set([...LSEL,...d])]) }
+  $('#logBody').querySelectorAll('.lday .lq').forEach(x=>{ const g=logGiorno(x.dataset.day); x.style.visibility=g.size?'':'hidden'; x.classList.toggle('on',logTutto(g)) }) }
+const logGiorno=d=>LOG?.giorni?.get(d)?.ids||new Set();
+const logTutto=g=>g.size>0&&g.size<=LSEL.size&&[...g].every(n=>LSEL.has(n));
+async function logScegli(ids){
+  if(ids.length>5000){ toast('Select up to 5000 photos at a time'); return false }   // limite di /api/iptc
+  if(!await ipSalvaSe()||!$('#logm').classList.contains('on')) return false;
+  LSEL.clear(); ids.forEach(n=>LSEL.add(n)); if(ids.length===1) LU=ids[0]; logSelPaint(); await ipCarica(); return true }
+$('#logBody').onclick=e=>{ const t=e.target.closest('[data-tag]'); if(t){ logPannello(true); logFields.find(x=>x.dataset.filter==='label').value=t.dataset.tag; return paintLog(true) }
+  const g=e.target.closest('.lday .lq'); if(g){ click(1500,.02); const d=logGiorno(g.dataset.day); return logScegli(logTutto(d)? [...LSEL].filter(n=>!d.has(n)) : [...new Set([...LSEL,...d])]) }
   const r=e.target.closest('.lrow'); if(!r||!r.dataset.id) return; const id=r.dataset.id, V=LOG.vis||[], a=V.indexOf(LU), b=V.indexOf(id); click(1500,.02);
   if(e.shiftKey&&a>=0&&b>=0){ getSelection().removeAllRanges(); return logScegli([...new Set([...LSEL,...V.slice(Math.min(a,b),Math.max(a,b)+1)])]) }
   if(e.ctrlKey||e.metaKey||e.target.closest('.lq')){ LU=id; return logScegli(LSEL.has(id)? [...LSEL].filter(n=>n!==id) : [...LSEL,id]) }
   if(!(LSEL.size===1&&LSEL.has(id))) logScegli([id]) };
 $('#logBody').addEventListener('mousedown',e=>{ if(e.shiftKey) e.preventDefault() });
 $('#logBody').ondblclick=e=>{ const r=e.target.closest('.lrow'); if(r&&!r.classList.contains('gone')&&!e.target.closest('.lq,[data-tag]')) post('/api/open',{name:r.dataset.n}) };
-$('#logBody').addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){ e.preventDefault(); logScegli([...(LOG&&LOG.vis||[])]) } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); logVai(e.key==='ArrowDown'?1:-1) } });
-async function logVai(d){ const V=LOG&&LOG.vis||[], i=V.indexOf(LU), n=V[i<0? 0 : i+d]; if(!n) return; const q=document.activeElement&&document.activeElement.id; if(!await logScegli([n])) return; const r=$('#logBody').querySelector(`.lrow[data-id="${n}"]`); if(r) r.scrollIntoView({block:'nearest'}); if(q&&$('#logSide').contains($('#'+q))) $('#'+q).focus() }
+$('#logBody').addEventListener('keydown',e=>{ if(!LOG) return; if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){ e.preventDefault(); logScegli(LOG.vis) } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); logVai(e.key==='ArrowDown'?1:-1) } });
+async function logVai(d){
+  const V=LOG?.vis||[], i=V.indexOf(LU), n=V[i<0? 0 : i+d]; if(!n) return;
+  const el=document.activeElement;
+  if(!await logScegli([n])) return;
+  await logMostra(n,'nearest');
+  if(!LOG||document.activeElement!==document.body) return;
+  if($('#logSide').contains(el)) el.focus();
+  else $('#logBody').focus({preventScroll:true})
+}
 $('#logCsv').onclick=()=>{ click(1500,.02); post('/api/open',{what:'registro'}) };
 // (4.31) REPORT: scrivi, premi send, arriva una mail al team di SCN con commento e log (senza internet resta in coda)
 // (5.0) senza una destinazione configurata (online=false) il report non parte: si salva come file e si dice dove
@@ -5356,19 +5472,19 @@ function ipEtMetti(t){ if(!IP) return; for(let x of String(t).split(/[;,]/)){ x=
 function ipEtVia(t){ if(!IP) return; IP.piu.delete(t); if(IP.etichette.some(e=>e[0]===t)) IP.meno.add(t); ipMsg(''); ipEtPaint(); ipTasto() }
 function ipCambi(){ if(!IP) return null; const campi={}; for(const e of ipEl()) if(e.value!==IP.come[e.dataset.f]) campi[e.dataset.f]=e.value; const c={campi,piu:[...IP.piu],meno:[...IP.meno]}; return Object.keys(campi).length||c.piu.length||c.meno.length? c : null }
 function ipTasto(){ const n=IP? IP.nomi.length : 0; $('#ipSave').textContent=n>1? `save in ${n} photos` : 'save'; $('#ipSave').disabled=!ipCambi()&&!$('#ipEtN').value.trim(); for(const e of ipEl()) e.classList.toggle('nuovo', !!IP&&e.value!==IP.come[e.dataset.f]) }
-function ipPaint(j){ $('#ipNo').hidden=!!j; $('#ipSi').hidden=!j; if(!j){ IP=null; return } const n=j.nomi.length, V=LOG&&LOG.vis||[], i=V.indexOf(j.nomi[0]);
+function ipPaint(j){ $('#ipNo').hidden=!!j; $('#ipSi').hidden=!j; if(!j){ IP=null; return } const n=j.nomi.length;
   IP=Object.assign(j,{piu:new Set(),meno:new Set(),come:{}}); $('#ipQuali').textContent=n>1? SCN_I18N.t(`${n} photos`) : ((S.nomi||{})[j.nomi[0]]? S.nomi[j.nomi[0]]+' · ' : '')+j.nomi[0];
-  $('#ipMini').innerHTML=j.nomi.slice(0,n>1?4:1).map(x=>`<img src="/thumb/${encodeURIComponent(x)}" alt="">`).join(''); $('#ipPrev').hidden=$('#ipNext').hidden=n>1; $('#ipPrev').disabled=i<=0; $('#ipNext').disabled=i<0||i>=V.length-1;
+  $('#ipMini').innerHTML=j.nomi.slice(0,n>1?4:1).map(x=>`<img src="/thumb/${encodeURIComponent(x)}" alt="">`).join(''); $('#ipPrev').hidden=$('#ipNext').hidden=n>1; logFrecce(j.nomi);
   for(const e of ipEl()){ const f=e.dataset.f, mi=j.misti.includes(f); e.value=ipTesto(f,j.campi[f]); IP.come[f]=e.value; e.classList.toggle('auto', j.auto.includes(f)); e.placeholder=SCN_I18N.t(mi? 'different in each photo' : e.dataset.ph) }
   $('#ipEtN').value=''; ipEtPaint(); ipTasto() }
 async function ipCarica(){ const q=++IPQ, nomi=[...LSEL]; ipMsg(''); if(!nomi.length) return ipPaint(); const j=await ipApi({action:'leggi',nomi}); if(q!==IPQ) return; if(!j||!j.ok) return ipPaint(); ipPaint(j); if(!$('#ipForm').contains(document.activeElement)) $('#ipTab').scrollTop=0 }
-function ipRighe(j){ if(!LOG) return; if(j.tutte) LOG.etichette=j.tutte; for(const r of LOG.rows) if(r.side!=='back'){ const x=(j.righe||{})[r.n]; if(x){ r.tit=x[0]; r.tags=x[1] } } paintLog() }
+function ipRighe(){ if(LOG) return paintLog(false,logPage,true) }
 async function ipSalva(){ if(!IP) return true; if($('#ipEtN').value.trim()){ ipEtMetti($('#ipEtN').value); $('#ipEtN').value='' } const c=ipCambi(); if(!c) return true; const nomi=IP.nomi; $('#ipSave').disabled=true;
   const j=await ipApi(Object.assign({action:'salva',nomi},c)); if(!j||!j.ok){ ipMsg(j? j.msg||j.error : 'No answer from the app',1); ipTasto(); return false }
-  ipRighe(j); ipPaint(j); const n=j.fatte; ipMsg(n>1? `written in ${n} photos` : n? 'written' : 'nothing to change',0,n>0); return true }
+  await ipRighe(); ipPaint(j); const n=j.fatte; ipMsg(n>1? `written in ${n} photos` : n? 'written' : 'nothing to change',0,n>0); return true }
 const ipSalvaSe=()=>IP&&(ipCambi()||$('#ipEtN').value.trim())? ipSalva() : true;
 $('#ipSave').onclick=()=>{ click(1500,.02); ipSalva() }; $('#ipPrev').onclick=()=>logVai(-1); $('#ipNext').onclick=()=>logVai(1);
-$('#ipUndo').onclick=async()=>{ click(1500,.02); const j=await ipApi({action:'annulla',nomi:IP? IP.nomi : [...LSEL]}); if(!j||!j.ok) return ipMsg('No answer from the app',1); ipRighe(j); if(j.nomi) ipPaint(j); ipMsg('back as it was') };
+$('#ipUndo').onclick=async()=>{ click(1500,.02); const j=await ipApi({action:'annulla',nomi:IP? IP.nomi : [...LSEL]}); if(!j||!j.ok) return ipMsg('No answer from the app',1); await ipRighe(); if(j.nomi) ipPaint(j); ipMsg('back as it was') };
 $('#ipForm').addEventListener('input',e=>{ e.target.classList.remove('auto'); ipMsg(''); ipTasto() });
 $('#ipEtN').addEventListener('input',e=>{ if(/[;,]/.test(e.target.value)){ const v=e.target.value.split(/[;,]/), r=v.pop(); ipEtMetti(v.join(',')); e.target.value=r.trimStart() } ipEtPaint(); ipTasto() });
 $('#logSide').addEventListener('click',e=>{ const b=e.target.closest('[data-piu],[data-via]'); if(!b) return; click(1500,.02); if(b.dataset.via!==undefined) ipEtVia(b.dataset.via); else { $('#ipEtN').value=''; ipEtMetti(b.dataset.piu) } $('#ipEtN').focus() });
@@ -7206,7 +7322,7 @@ const PANNELLI={
     ora:()=>[ED.on? AN.st.nome+' '+AN.cur : '', false], gia:d=>ED.on&&AN.st.nome===d.nome&&AN.cur===d.k}};
 /* i riquadri senza niente da applicare: si aprono da soli, si chiudono e basta. LOG prima di andarsene scrive i dati lasciati a meta', come sempre */
 { const P=(id,nome,w,h,apri,altro)=>PANNELLI[id]=Object.assign({nome, w, h, sempre:true, apri, porta:()=>({}), chiudi:()=>$('#'+id).classList.remove('on'), via:()=>$('#'+id).classList.remove('on'), ora:()=>[$('#'+id).classList.contains('on')? id : '', false], gia:()=>true},altro);
-  P('logm','LOG',1280,800,d=>openLog(d.scelte), {prima:()=>ipSalvaSe(), porta:()=>LSEL.size? {scelte:[...LSEL]} : {}, chiudi:async()=>{ if(!await logChiudi()) panResta() }, via:()=>{ $('#logm').classList.remove('on'); LSEL.clear(); IP=null },
+  P('logm','LOG',1280,800,d=>openLog(d.scelte), {prima:()=>ipSalvaSe(), porta:()=>LSEL.size? {scelte:[...LSEL]} : {}, chiudi:async()=>{ if(!await logChiudi()) panResta() }, via:logNascondi,
     ora:()=>[$('#logm').classList.contains('on')? 'logm' : '', !!(IP&&(ipCambi()||$('#ipEtN').value.trim()))], gia:d=>{ if(d.scelte) Promise.resolve(ipSalvaSe()).then(e=>e&&openLog(d.scelte)); return true }});
   P('ppl','PEOPLE',1120,840,()=>openPpl()); P('devm','SCANNER',800,860,()=>openDevs(),{chiudi:()=>closeDevs(), via:()=>closeDevs()});
   P('foldm2','FOLDER',800,860,()=>openFold()); P('setm','SETTINGS',800,860,()=>openSet()); P('readm','READING',800,860,()=>openRead()) }
@@ -7255,7 +7371,7 @@ function panArriva(m){ if(m.id!==SOLO||!PS) return; panApi('preso',{id:SOLO,n:m.
 /* la foto aperta qui e' stata cancellata o ha cambiato nome in SCN (si guarda due volte: mentre si riscrive puo' mancare un attimo) */
 let PANCE=0; const panCe=()=>{ if(SOLO==='logm') return panLog(); if(SOLO!=='cmp'&&SOLO!=='labm') return; clearTimeout(PANCE); PANCE=setTimeout(async()=>{ const c=async()=>{ const n=PS&&PS.ora()[0], r=n&&await panApi('ce',{nome:n}); return r&&r.ce===false? n : '' }; if(!await c()) return; await panPoi(900); const n=await c(); if(!n||n!==PS.ora()[0]) return; PAN.poi=null; panZitto(PS.via); panVuoto(n+' is no longer there: it was deleted or renamed in SCN') },300) };
 /* LOG aperto mentre in SCN si scansiona o si cancella: le righe nuove arrivano da sole, se non si sta scrivendo */
-function panLog(){ clearTimeout(PANCE); PANCE=setTimeout(async()=>{ if(!LOG||PS.ora()[1]) return; const j=await jpost('/api/log',{}); if(j&&j.rows&&!PS.ora()[1]){ LOG=j; paintLog() } },600) }
+function panLog(){ clearTimeout(PANCE); PANCE=setTimeout(async()=>{ if(!LOG||PS.ora()[1]) return; await paintLog(false,logPage,true) },600) }
 /* girata, ritagliata o ritoccata di la': qui si rilegge. Le modifiche non applicate restano, tranne i punti segnati a mano (la foto sotto e' un'altra) */
 function panCambiata(n){ if(Date.now()-PAN.mio<4000||RP.salva) return; if(SOLO==='cmp'&&RP.name===n){ const c=cmpPorta(); if(c.p) Object.assign(c,{segni:false, girata:false}); openCmp(n,'',c); toast('THIS PHOTO CHANGED IN SCN') } else if(SOLO==='labm'&&LAB.name===n&&!labDirty()) openLab(n) }
 /* la x della finestra (window.py la chiede qui): 'chiudi' = si puo', 'chiede' = c'e' da salvare e la domanda e' sullo schermo */
