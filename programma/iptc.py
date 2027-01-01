@@ -109,7 +109,7 @@ def di(nome):
     c = _core(); f = LY.front_of(nome) if not c.FILM_NOME.fullmatch(nome) else nome
     r = {k: list(v) if isinstance(v, list) else v for k, v in (_foto().get(f) or {}).items()}
     if f == nome or c.FILM_NOME.fullmatch(nome):
-        t = c.nomi_load().get(nome) if 'title' not in r else None
+        t = c.nome_di(nome) if 'title' not in r else None
         if t: r['title'] = t                                   # il nome scritto sulla scheda e' anche il titolo
     else:
         for k in ('title', 'headline', 'description'): r.pop(k, None)
@@ -418,7 +418,7 @@ def info(nome):
     c = _core(); b = valori(base(nome)); m = di(nome)
     if b.get('title') == nome: b.pop('title')                    # il numero del file non e' un titolo
     v = {k: m[k] if k in m else b.get(k, [] if k in ELENCHI else '') for k in CAMPI}
-    return {'ok': True, 'name': nome, 'nome': c.nomi_load().get(nome, ''), 'campi': v, 'auto': [k for k in CAMPI if b.get(k) and k not in m]}
+    return {'ok': True, 'name': nome, 'nome': c.nome_di(nome) or '', 'campi': v, 'auto': [k for k in CAMPI if b.get(k) and k not in m]}
 
 
 def info_tante(nomi):
