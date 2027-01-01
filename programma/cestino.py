@@ -205,6 +205,30 @@ def _giri():
     except OSError: return []
 
 
+def _parte(dati, sospesi, resta):
+    """Separa i dati delle foto ripristinate da quelli di un futuro UNDO."""
+    def prendi(n): return (n in sospesi) == resta
+    parte = {k: {n: v for n, v in d.items() if prendi(n)} for k, d in dati.items() if k != 'facce'}
+    volti = dati.get('facce')
+    if volti:
+        foto = {n: v for n, v in volti['foto'].items() if prendi(n)}
+        facce = {f: v for f, v in volti['facce'].items() if prendi(v.get('foto'))}
+        gruppi = {v.get('g') for v in facce.values()}
+        if foto or facce:
+            parte['facce'] = dict(foto=foto, facce=facce, gruppi={g: v for g, v in volti['gruppi'].items() if g in gruppi})
+    return parte
+
+
+def _dati_occupati(dati):
+    """Un'altra foto può aver lasciato i suoi dati anche se il PNG è già stato spostato."""
+    import iptc
+    c = _core()
+    presenti = {'nomi': c.nomi_load(), 'iptc': iptc.leggi()['foto']}
+    for k, p, lk in _tre(c):
+        with lk: presenti[k] = _json(p, {})
+    return {n for k, valori in presenti.items() for n, v in valori.items() if v != dati.get(k, {}).get(n)}
+
+
 def rimetti():
     """l'ultimo giro torna al suo posto -> (nomi tornati, nomi occupati da un'altra foto)"""
     c = _core()
@@ -214,15 +238,26 @@ def rimetti():
         g = os.path.join(cartella(), gg[-1]); ep = os.path.join(g, 'elenco.json'); e = _json(ep, {}); A = lambda f: os.path.join(g, 'file', f); B = lambda f: os.path.join(c.OUT, f)
         dentro = lambda f: isinstance(f, str) and os.path.abspath(B(f)).startswith(os.path.abspath(c.OUT) + os.sep)
         ff = [f for f in e.get('file') or [] if dentro(f) and os.path.isfile(A(f))]; occ = []
+        dati = e.get('dati') or {}; sospesi = set()
+        occupati = _dati_occupati(dati) if e.get('sospeso') else set()
+        # Una copia in export può avere un nome scelto a mano, senza il numero della foto.
+        esportate = {os.path.join(LY.DIRS['export'], os.path.basename(v['file'])): n
+                     for n, v in dati.get('export', {}).items() if isinstance(v, dict) and v.get('file')}
         with c.FILE_LOCK:
             for n in e.get('nomi') or []:
-                r = _regola(n); suoi = [f for f in ff if r.match(os.path.basename(f))]
-                if any(os.path.exists(B(f)) for f in _finiti(suoi)): occ.append(n); ff = [f for f in ff if f not in suoi]
+                r = _regola(n); suoi = [f for f in ff if r.match(esportate.get(f) or os.path.basename(f))]
+                nomi = {n} | {os.path.splitext(os.path.basename(f))[0] for f in _finiti(suoi)}
+                if nomi & occupati or any(os.path.lexists(B(f)) for f in suoi):
+                    occ.append(n); sospesi.update(nomi)
+                    ff = [f for f in ff if f not in suoi]
             for f in ff:
                 _sposta(A(f), B(f))
-        ok = [n for n in e.get('nomi') or [] if n not in occ]; via = lambda d: {k: v for k, v in d.items() if not any(_regola(n).match(k) for n in occ)}
-        _riattacca({k: v if k == 'facce' else via(v) for k, v in (e.get('dati') or {}).items()})
-        if occ: e.update(nomi=occ, file=[f for f in e['file'] if os.path.isfile(A(f))], dati={}); _scrivi(ep, e)
+        ok = [n for n in e.get('nomi') or [] if n not in occ]
+        if ok: _riattacca(_parte(dati, sospesi, False) if occ else dati)
+        if occ:
+            e.update(nomi=occ, sospeso=True, file=[f for f in e['file'] if dentro(f) and os.path.isfile(A(f))],
+                     dati=_parte(dati, sospesi, True))
+            _scrivi(ep, e)
         else: shutil.rmtree(g, ignore_errors=True)
     c.log_line(f'rimesse {len(ok)} foto cancellate' + (f', {len(occ)} no: il numero ora e\' di un\'altra foto' if occ else ''))
     return ok, occ
