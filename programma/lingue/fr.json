@@ -303,6 +303,7 @@
 "Calibrating: looking for the IT8 patches in": "Étalonnage : recherche des plages IT8 dans",
 "Calibration removed: back to the scanner's own colours.": "Étalonnage supprimé : retour aux couleurs propres du scanner.",
 "Change the matched front": "Changer le recto associé",
+"Cannot read the photo folder. Check the drive and try again.": "Impossible de lire le dossier des photos. Vérifiez le disque et réessayez.",
 "Check that the scanner is on, connected and not busy": "Vérifiez que le scanner est allumé, connecté et libre",
 "Checking the new version…": "Vérification de la nouvelle version…",
 "Checking the scanner…": "Vérification du scanner…",

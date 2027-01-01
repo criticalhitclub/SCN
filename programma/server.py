@@ -118,12 +118,16 @@ def backs_count():
     except OSError: return 0
 
 
-def folder_stats():
+ARCHIVE_READ_ERROR = 'Cannot read the photo folder. Check the drive and try again.'
+
+
+def folder_stats(*, strict=False):
     """(foto in archivio, numero CS più alto). Fronte e retro contano come una foto sola;
     un retro senza il suo fronte conta come una foto."""
     try:
         fs = [f for f in os.listdir(DIR_PRONTE) if f.lower().endswith('.png')]
     except OSError:
+        if strict: raise      # un numero nuovo si assegna solo dopo una lettura riuscita
         return 0, 0
     fronts = {f[:7] for f in fs if _re.fullmatch(r'CS_\d{4}\.png', f)}
     orphans = [f for f in fs if LY.mentions_back(f) and not (_re.match(r'CS_\d{4}', f) and f[:7] in fronts)]   # (5.03)
@@ -535,6 +539,7 @@ class Hub:
     # --- comandi
     def cmd_preview(self, auto=False, path=None):
         if self.busy: return
+        self.waiting_for_folder = False
         self.set_busy(True); self.progress = (0, 0); self.push('progress', i=0, n=0)
         self.worker.jobs.put(('preview', {'auto': auto, 'path': path}))
         # il modello locale dorme finche' non serve: comincia a caricarsi ADESSO, mentre lo scanner fa l'anteprima,
@@ -567,7 +572,12 @@ class Hub:
         fronts = self.fronts()
         if side == 'fronte':
             names = []
-            n0 = folder_stats()[1]                       # si riparte dal numero più alto davvero presente
+            try: n0 = folder_stats(strict=True)[1]
+            except OSError:
+                # Anche dopo una preview automatica, SCAN ALL riprova sugli stessi riquadri.
+                self.reviewed = self.preview is not None
+                self.waiting_for_folder = True
+                return self.set_status(ARCHIVE_READ_ERROR, 'err')
             self.state['counter'] = n0
             for _ in sel:
                 self.state['counter'] += 1; names.append(f'CS_{self.state["counter"]:04d}')
@@ -581,6 +591,7 @@ class Hub:
         for i, b in enumerate(self.boxes):
             b['idx'] = i; b['state'] = 'todo' if b['on'] else 'off'
         for b in sel: b['bbox'] = engine.rect_bbox_in(b['rect'], PREVIEW_DPI)
+        self.waiting_for_folder = False
         self.push('boxes', boxes=self.boxes_json())
         self.set_busy(True); self.progress = (0, len(sel)); self.push('progress', i=0, n=len(sel))
         src = self.source if (self.source and os.path.exists(self.source[0])) else None
@@ -741,6 +752,7 @@ class Hub:
             self.set_busy(False)
 
     pending_scan = False
+    waiting_for_folder = False
 
     def on_preview(self, kw):
         img = kw['img']
@@ -1249,7 +1261,9 @@ def back_to_front(back):
     il suo numero CS nuovo: file, scansione grezza, originale e miniatura cambiano nome, il registro lo scrive, la scheda
     non e' piu' "da abbinare". Il numero si prende dopo quelli gia' riservati da una scansione in corso."""
     with _assign_lock, core.FILE_LOCK:
-        n = max(folder_stats()[1], int(HUB.state.get('counter') or 0)) + 1
+        try: ultimo = folder_stats(strict=True)[1]
+        except OSError: return None
+        n = max(ultimo, int(HUB.state.get('counter') or 0)) + 1
         new = f'CS_{n:04d}'
         while os.path.exists(os.path.join(DIR_PRONTE, new + '.png')):
             n += 1; new = f'CS_{n:04d}'
@@ -2739,6 +2753,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not back or not os.path.exists(os.path.join(DIR_PRONTE, back + '.png')):
                     return self._send(404, {'error': 'this back was already moved or renamed'})
                 new = back_to_front(back)
+                if new is None: return self._send(200, {'ok': False, 'error': ARCHIVE_READ_ERROR})
                 h.set_status(f'{back} is not a back: it is now {new}.png, a photo on its own')
                 return self._send(200, {'ok': True, 'name': new})
             elif p == '/api/scanner':
@@ -3562,7 +3577,7 @@ def drops_runner():
     while True:
         time.sleep(1.5)
         try:
-            free = not HUB.busy and not HUB.worker.busy and not HUB.pending_scan
+            free = not HUB.busy and not HUB.worker.busy and not HUB.pending_scan and not HUB.waiting_for_folder
             if cur:
                 if not os.path.exists(cur):                  # do_scan lo ha spostato in "fatte": fatto
                     if free: cur = None
@@ -3602,7 +3617,7 @@ def arrivals_watcher():
                 except OSError: continue
                 if handled.get(f) == ora: continue
                 prev = seen.get(f); seen[f] = ora
-                if prev == ora and ora[0] > 0 and not HUB.busy and not HUB.worker.busy:
+                if prev == ora and ora[0] > 0 and not HUB.busy and not HUB.worker.busy and not HUB.waiting_for_folder:
                     if f in handled: log_line('arrivo: un file di inbox salvato di nuovo con lo stesso nome, lo riprendo')
                     handled[f] = ora
                     if ANIM['scheda'] and HUB.clients and core.CFG.get('backend') == 'cartella' and not f.lower().endswith('.pdf'):      # (5.33)
