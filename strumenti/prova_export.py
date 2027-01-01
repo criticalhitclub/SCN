@@ -31,6 +31,28 @@ class FileWorkflows(unittest.TestCase):
         core.doc_new()
         self.enterContext(patch.object(core, 'open_path'))
 
+    def test_jpeg_white_background_for_shaped_prints(self):
+        from PIL import Image, ImageDraw
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for mode, ink in (('RGBA', (43, 109, 173, 255)), ('LA', (80, 255))):
+            with self.subTest(mode=mode):
+                src = root / 'CS_0001.png'
+                dst = src.with_suffix('.jpg')
+                image = Image.new(mode, (300, 300))
+                ImageDraw.Draw(image).ellipse((5, 5, 294, 294), fill=ink)
+                image.save(src, dpi=(300, 300))
+                core.export_file(str(src), str(dst), 'jpeg')
+                with Image.open(dst) as result:
+                    self.assertEqual(result.size, image.size)
+                    self.assertEqual(result.mode, mode[:-1])
+                    rgb = result.convert('RGB')
+                    self.assertGreaterEqual(min(rgb.getpixel((0, 0))), 250)
+                    center = rgb.getpixel((150, 150))
+                    expected = image.convert('RGB').getpixel((150, 150))
+                    for actual, wanted in zip(center, expected):
+                        self.assertAlmostEqual(actual, wanted, delta=3)
+
     def test_unreadable_page(self):
         data = np.full((300, 240, 3), 180, np.uint8)
         with patch.object(self.worker, 'scan', return_value=data):
