@@ -1238,8 +1238,9 @@ def candidates(back):
     return out
 
 def _move_set(a, b):
-    """rinomina png, contorni, scansione grezza e miniatura da a a b"""
-    for d, suf in ((DIR_PRONTE, '.png'), (DIR_PRONTE, LY.get('outline')), (DIR_PRONTE, '.svg'), (core.DIR_GREZZE, LY.get('raw') + '.png'), (DIR_MINI, '.png')):   # (5.03)
+    """rinomina png, contorni, scansione grezza, miniatura e identità della pagina da a a b"""
+    for d, suf in ((DIR_PRONTE, '.png'), (DIR_PRONTE, LY.get('outline')), (DIR_PRONTE, '.svg'), (core.DIR_GREZZE, LY.get('raw') + '.png'),
+                   (DIR_MINI, '.png'), (core.DIR_FORME, '.letter.json')):
         src = os.path.join(d, a + suf)
         if os.path.exists(src): os.replace(src, os.path.join(d, b + suf))
     core.rename_orig(a, b)
@@ -1367,6 +1368,11 @@ def assign_back(back, front, k):
         g = os.path.join(core.DIR_GREZZE, LY.raw_name(back))                             # (5.03)
         if os.path.exists(g): os.replace(g, os.path.join(core.DIR_GREZZE, LY.raw_name(new)))
         core.rename_orig(back, new)                       # (3.63) l'originale prima del restauro segue il retro
+        marker = os.path.join(core.DIR_FORME, back + '.letter.json')
+        try:
+            if os.path.isfile(marker): os.replace(marker, os.path.join(core.DIR_FORME, new + '.letter.json'))
+        except OSError:                                   # il PNG è già passato al retro, la pagina manca dalla lettera
+            log_line(f'{back} -> {new}, lettera: ' + traceback.format_exc()[-300:])
         if k: core.rotate_extras(new, {1: 3, 2: 2, 3: 1}[k])
         mini = os.path.join(DIR_MINI, back + '.png')
         if os.path.exists(mini): os.remove(mini)
@@ -2388,6 +2394,32 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {'error': 'bad action'})
                 h.set_status(msg, 'ok' if ok else 'warn')
                 return self._send(200, {'ok': ok, 'msg': msg, 'next': nxt, 'now': core.OUT})
+            elif p == '/api/letters':
+                import lettere
+                act = data.get('action')
+                if act not in ('list', 'save', 'delete', 'export', 'open'):
+                    return self._send(400, {'ok': False, 'msg': 'Unknown action.'})
+                if h.busy and act in ('save', 'export'):
+                    return self._send(200, {'ok': False, 'msg': 'SCN is working on some photos: try again when it has finished.'})
+                try:
+                    if act == 'open':
+                        risultato = lettere.apri(data.get('id'))
+                    elif act == 'save':
+                        with _assign_lock: risultato = lettere.azione(data)
+                    else:
+                        risultato = lettere.azione(data)
+                    if act == 'list':
+                        nomi = (f[:-4] for f in os.listdir(DIR_PRONTE) if re.fullmatch(r'CS_[0-9]{4,}\.png', f))
+                        risultato['fronts'] = sorted(nomi, key=lambda n: int(n[3:]), reverse=True)
+                except ValueError as e:
+                    risultato = {'ok': False, 'msg': str(e)}
+                except OSError:
+                    log_line('lettere: ' + traceback.format_exc()[-400:])
+                    risultato = {'ok': False, 'msg': 'Could not read or write the letter. Check the drive and try again.'}
+                except Exception:
+                    log_line('lettere: ' + traceback.format_exc()[-400:])
+                    risultato = {'ok': False, 'msg': 'Could not process the letter. See log.txt.'}
+                return self._send(200, risultato)
             elif p == '/api/cartella':
                 # (5.32) FOLDER: apri, cartelle recenti, nomi / sottocartelle / formati / automazioni
                 import copie

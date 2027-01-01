@@ -1911,6 +1911,41 @@ header .tabs button{height:auto!important;align-self:stretch!important;display:f
 .delm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}.delm img{height:84px;max-width:150px;object-fit:contain;background:#222}.delf{font:600 11.5px/1.6 var(--mono);background:var(--kbg);padding:8px 10px;margin-bottom:10px;overflow-wrap:anywhere;user-select:text}
 .delc .r{display:flex;gap:8px;margin-top:16px}.delc .r button{flex:1;height:44px;border:0;background:var(--kbg);color:var(--ink);font:700 13px var(--mono);cursor:pointer}.delc .r .pri{background:var(--acc);color:#fff}.delc .r button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .selbar{display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--ink);color:var(--paper)}.selbar[hidden]{display:none}.selbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:700 12px var(--mono);white-space:nowrap}#selBar{gap:4px;padding:8px 14px}#selBar .lbtn{padding:0 8px!important}#selBar b{letter-spacing:-.02em}#selDel{display:grid!important;place-items:center}#selDel .bi{width:14px;height:14px}.selbar .lbtn{white-space:nowrap;height:28px;margin:0;padding:0 12px;background:var(--paper);color:var(--ink);border:0;font:700 11px var(--mono);cursor:pointer}#selPre::after{content:' ▾'}
+/* LETTERS: le pagine sono foto dell'archivio, l'ordine e il titolo sono della lettera. */
+#lettersBox{width:min(700px,94vw);height:min(670px,92vh);grid-template-rows:auto minmax(0,1fr) auto;color:var(--ink);background:var(--paper)}
+#lettersBox .mtop{min-height:44px}
+#lettersFields{display:grid;grid-template-rows:auto minmax(86px,1fr) auto;overflow:auto;min-width:0;margin:0;padding:0;border:0}
+.ltrTop,.ltrBottom{display:grid;gap:10px;padding:14px 18px;min-width:0}
+.ltrRow{display:flex;align-items:center;gap:8px;min-width:0}
+.ltrRow label{flex:none;width:108px;font:700 11px/1.3 var(--mono)}
+#lettersFields :is(button,input,select){border:1px solid var(--kf);border-radius:0;background:var(--kbg);color:var(--ink);height:34px;padding:0 12px;font:700 12px var(--mono);letter-spacing:0;text-transform:none}
+#lettersFields :is(input,select){flex:1;min-width:0;width:0;font-weight:600;background:var(--paper)}
+#lettersFields button:hover:not(:disabled){background:var(--khov,var(--paper2))}
+#lettersFields button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#lettersFields button:disabled{cursor:default}
+#lettersM :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#lettersHint,.ltrMessage,.ltrEmpty{margin:0;font:500 12px/1.45 var(--mono);color:var(--ink2)}
+#lettersPages{margin:0;padding:0 18px;list-style:none;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--kf);background:var(--paper2)}
+#lettersPages li{display:flex;gap:8px;align-items:center;min-height:76px;padding:8px 0;font:600 12px/1.4 var(--mono)}
+#lettersPages li+li{border-top:1px solid var(--kf)}
+#lettersPages .ltrEmpty{justify-content:center;text-align:center;padding:18px}
+#lettersPages .ltrNumber{min-width:26px;text-align:center;font-weight:800}
+#lettersPages img,#lettersPages .ltrBlank{width:62px;height:60px;object-fit:contain;background:var(--paper)}
+#lettersPages .ltrBlank{display:grid;place-items:center;font-size:20px}
+#lettersPages .ltrName{flex:1;min-width:0;overflow-wrap:anywhere}
+#lettersPages small{display:block;color:var(--ink2);font-size:11px}
+#lettersPages button{width:34px;padding:0;font-size:16px}
+#lettersFields #lettersSave{margin-right:auto;min-width:90px}
+#lettersFields #lettersFormat{flex:none;width:90px}
+.ltrMessage{border-top:1px solid var(--kf);min-height:42px;padding:10px 18px;overflow-wrap:anywhere;max-height:17vh;overflow:auto}
+#lettersFolder{display:block;user-select:text;font-weight:700}
+#lettersStatus.ko,#lettersPages .missing small{color:var(--acc);font-weight:700}
+#lettersAsk .q{max-width:min(440px,92vw);overflow-wrap:anywhere}
+@media (max-width:560px){
+  .ltrTop,.ltrBottom{padding:10px;gap:6px}.ltrRow{gap:5px;flex-wrap:wrap}.ltrRow label{width:100%}
+  #lettersPages{padding:0 10px}#lettersPages li{gap:5px}#lettersPages img,#lettersPages .ltrBlank{width:42px;height:48px}
+  #lettersFields .ltrRow :is(button,input,select){padding:0 7px}#lettersFields #lettersFormat{width:72px}#lettersFields #lettersSave{min-width:62px}
+}
 /* (5.33) i passi per scansionare col programma dello scanner */
 #guim{z-index:70}.guis{list-style:none;margin:14px 0 0;padding:0}.guis li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:2px solid var(--ink);font-size:12.5px;line-height:1.5}.guis li>i{font:700 13px/26px var(--mono);height:26px;text-align:center;background:var(--ink);color:var(--paper)}.guis li>div{padding-top:3px}.guis .delf{margin:8px 0;word-break:break-all}
 #guim .r{align-items:stretch}#guim .r button:first-child{flex:2}.guit{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12px;cursor:pointer}.guit input{appearance:none;-webkit-appearance:none;border-radius:0;width:18px;height:18px;margin:0;border:2px solid var(--ink);background:none;cursor:pointer;flex:none}.guit input:checked{background:var(--acc);box-shadow:inset 0 0 0 3px var(--paper)}.guit input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -2587,7 +2622,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
       <input type="color" id="anCur" tabindex="-1" aria-label="Background colour">
     </section>
     <section class="tray">
-      <div class="trayhead hbar"><span class="mhead" style="padding:0"><b>Output</b></span><span class="t tm hmeta" id="trayN"></span><div class="htools"><span class="tsz" id="traySz"><button id="traySzB" title="Size of the previews: click, then drag the slider"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6.5 6.5"/><path d="M7 10h6M10 7v6" stroke-width="2"/></svg></button><span class="tszp" id="traySzP" hidden><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><rect x="5" y="5" width="14" height="14"/></svg><input type="range" id="traySzR" min="100" max="340" step="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="2" y="2" width="20" height="20"/></svg><output id="traySzO"></output></span></span><button class="lbtn htool htxt" id="arcAll" title="Every finished photo in the archive">show all</button></div></div>
+      <div class="trayhead hbar"><span class="mhead" style="padding:0"><b>Output</b></span><span class="t tm hmeta" id="trayN"></span><div class="htools"><span class="tsz" id="traySz"><button id="traySzB" title="Size of the previews: click, then drag the slider"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6.5 6.5"/><path d="M7 10h6M10 7v6" stroke-width="2"/></svg></button><span class="tszp" id="traySzP" hidden><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><rect x="5" y="5" width="14" height="14"/></svg><input type="range" id="traySzR" min="100" max="340" step="1"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="2" y="2" width="20" height="20"/></svg><output id="traySzO"></output></span></span><button class="lbtn htool" id="bLetters" aria-haspopup="dialog" title="Group photo fronts into letters and export numbered pages">letters</button><button class="lbtn htool htxt" id="arcAll" title="Every finished photo in the archive">show all</button></div></div>
       <div class="selbar" id="selBar" hidden><b id="selN"></b><button class="lbtn htool" id="selPre" aria-haspopup="true" title="Give the selected photos a look you saved in the edit window">preset</button><button class="lbtn htool" id="selAnim" title="Make a new animation with the selected photos, one frame each, in the order you see them">animate…</button><button class="lbtn htool" id="selDel" title="Delete the selected photos. SCN asks first (Del key)" aria-label="Delete the selected photos"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="miter" stroke-linecap="square"><path d="M4 6h16M9 6V3h6v3M6 6v15h12V6M10 11v6M14 11v6"/></svg></button><button class="lbtn htool" id="selTutte" title="Select all the photos you see here">all</button><button class="lbtn htool" id="selVia" title="Clear the selection (Esc)">✕</button></div>
       <div class="selbar" id="delBar" hidden><b id="delN" role="status"></b><button class="lbtn htool" id="delUndo" title="Put these photos back where they were">undo</button><button class="lbtn htool" id="delVia" aria-label="Close" title="Close this line. The photos stay deleted">✕</button></div>
       <div class="cards" id="cards"><div class="trayempty">finished photos<br>land here<small>or drop scans, photos and PDFs here</small></div></div>
@@ -2838,6 +2873,32 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
       <p id="delP"></p><div class="delf notr" id="delF"></div><p id="delA"></p><p id="delK" hidden>The copies in your FOLDER stay: to remove them too, switch on “remove copies of deleted photos” there.</p>
       <p id="delU">If you change your mind: UNDO puts everything back. They leave the disk only when you press “delete for good” in FOLDER.</p>
       <div class="r"><button id="delNo">keep</button><button id="delSi" class="pri">delete</button></div></div>
+  </div>
+</div>
+<div class="modal" id="lettersM" role="dialog" aria-modal="true" aria-labelledby="lettersHeading" tabindex="-1">
+  <div class="mbox" id="lettersBox">
+    <div class="mtop"><div class="ttl"><b id="lettersHeading">Letters</b><span id="lettersCount"></span></div><button id="lettersX" title="Close (Esc)" aria-label="Close">✕</button></div>
+    <fieldset id="lettersFields" disabled>
+      <div class="ltrTop">
+        <div class="ltrRow"><label data-tr for="lettersGroup">saved letters</label><select class="notr" id="lettersGroup"></select>
+          <button id="lettersNew">new</button><button id="lettersDelete">delete…</button></div>
+        <div class="ltrRow"><label data-tr for="lettersTitle">title</label><input id="lettersTitle" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="lettersHint"></div>
+        <p id="lettersHint">The title names the folder and the numbered copies. The original photos stay in place.</p>
+      </div>
+      <ol id="lettersPages" aria-label="Page order"></ol>
+      <div class="ltrBottom">
+        <div class="ltrRow"><label data-tr for="lettersAdd">photo number</label><input id="lettersAdd" list="lettersOptions" autocomplete="off" spellcheck="false" placeholder="CS_0001" maxlength="80"><datalist id="lettersOptions"></datalist>
+          <button id="lettersAppend">add page</button></div>
+        <div class="ltrRow"><button class="pri" id="lettersSave" title="Save this letter (Ctrl + S)">save</button>
+          <select id="lettersFormat" aria-label="File format"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="tiff">TIFF</option></select>
+          <button id="lettersExport" title="Export the current version of each page in order">export</button><button id="lettersOpen" hidden>open folder</button></div>
+      </div>
+    </fieldset>
+    <div class="ltrMessage" role="status"><span id="lettersStatus"></span><span id="lettersFolder" class="notr"></span></div>
+  </div>
+  <div class="labask" id="lettersAsk" role="alertdialog" aria-modal="true" aria-labelledby="lettersQuestion" aria-describedby="lettersDetail">
+    <div class="q"><b id="lettersQuestion"></b><p class="notr" id="lettersWhich"></p><p id="lettersDetail"></p>
+      <div class="r"><button id="lettersCancel">cancel</button><button id="lettersConfirm" class="pri"></button></div></div>
   </div>
 </div>
 <div class="modal" id="guim" role="dialog" aria-labelledby="guiQ">
@@ -5448,16 +5509,167 @@ function griglia(){ const M=$('#modMode'), d=devicePixelRatio||1; if(!M||!M.offs
     if(v&&c.previousElementSibling===v&&c.matches('.tog')&&Math.abs(rc[i-1].right-r.left)<1.5&&Math.abs(rc[i-1].top-r.top)<1.5) c.dataset.att=1; else delete c.dataset.att }) }
 const griPoi=()=>{ cancelAnimationFrame(GRI); GRI=requestAnimationFrame(griglia) };
 addEventListener('resize',griPoi); new ResizeObserver(griPoi).observe($('#modMode')); new MutationObserver(griPoi).observe($('#modMode'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class']}); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(griPoi);
+/* LETTERS: una bozza locale. Si salva solo l'ordine dei fronti, le foto restano nell'archivio. */
+const LETTERS=(()=>{
+  const el=k=>$('#letters'+k), api=chiama('/api/letters'), front=n=>/^CS_\d{4,}$/.test(n);
+  const missing='A page is missing or has been replaced. Restore it or remove it from the letter.';
+  const few='Choose at least two different photo fronts.';
+  let groups=[], fronts=[], current, pages=[], busy=false, pending=null, recent='', stamp=0;
+  const title=()=>el('Title').value.trim(), lost=n=>current.missing.includes(n);
+  const dirty=()=>title()!==current.title || pages.length!==current.pages.length || pages.some((n,i)=>n!==current.pages[i]);
+  function status(text,error=false){
+    el('Status').classList.toggle('ko',error); el('Status').textContent=text;
+  }
+  function controls(){
+    const incomplete=pages.some(lost), unsaved=dirty();
+    el('Save').disabled=!title()||pages.length<2||incomplete||!unsaved;
+    el('Delete').disabled=!current.id;
+    el('Export').disabled=!current.id||unsaved||incomplete;
+    el('Open').hidden=true; el('Folder').textContent='';
+    el('Count').textContent=quanti(pages.length,'page');
+    status(incomplete? missing : pages.length<2? few : !title()? 'Give the letter a title.' : unsaved? 'Save the letter before exporting.' : '',incomplete);
+  }
+  function options(){
+    const q=el('Add').value.trim().toLowerCase(), used=new Set([...pages,...current.missing]), opts=[];
+    for(const n of fronts){
+      if(used.has(n)) continue;
+      const name=(S.nomi||{})[n]||'';
+      if(q&&!(n+' '+name).toLowerCase().includes(q)) continue;
+      opts.push(new Option(name,n)); if(opts.length>=50) break
+    }
+    el('Options').replaceChildren(...opts);
+  }
+  function draw(){
+    const list=el('Pages'), scroll=list.scrollTop;
+    list.innerHTML=pages.map((n,i)=>{
+      const gone=lost(n), name=!gone&&(S.nomi||{})[n];
+      const move=(a,t,s,off)=>'<button data-step="'+a+'" title="'+t+'" aria-label="'+t+'"'+(off?' disabled':'')+'>'+s+'</button>';
+      return '<li data-page="'+nomeEsc(n)+'"'+(gone?' class="missing"':'')+'><span class="ltrNumber">'+String(i+1).padStart(2,'0')+'</span>'+
+        (gone? '<span class="ltrBlank" aria-hidden="true">–</span>' : '<img loading="lazy" src="/thumb/'+encodeURIComponent(n)+'?v='+stamp+'" alt="">')+
+        '<span class="ltrName"><b class="notr">'+nomeEsc(name||n)+'</b>'+(gone? '<small>missing or replaced</small>' : name? '<small class="notr">'+nomeEsc(n)+'</small>' : '')+'</span>'+
+        move('up','Move page up','↑',i===0)+move('down','Move page down','↓',i===pages.length-1)+move('remove','Remove page from letter','×',false)+'</li>'
+    }).join('') || '<li class="ltrEmpty">Right-click selected photos in Output or add a photo by number below.</li>';
+    list.scrollTop=scroll; options(); controls();
+  }
+  function edit(group,selection=[]){
+    current=group||{id:'',title:'',pages:[],missing:[]}; pages=group? [...group.pages] : [...new Set(selection.filter(front))];
+    el('Group').replaceChildren(new Option(SCN_I18N.t('new letter'),''),...groups.map(g=>new Option(g.title,g.id)));
+    el('Group').value=current.id; el('Title').value=current.title; el('Add').value=''; el('Pages').scrollTop=0;
+    draw(); el('Title').focus(); if(current.id) recent=current.id;
+  }
+  function ask(action,del=false){
+    if(!del&&!dirty()) return action();
+    pending={action,from:document.activeElement};
+    el('Which').hidden=!del; el('Which').textContent=del? current.title : '';
+    el('Question').textContent=del? 'Delete this letter?' : 'Discard unsaved changes?';
+    el('Detail').textContent=del? 'Only the group is removed. Photos and exported copies stay in place.' : 'The title and page order will return to the last saved version.';
+    el('Confirm').textContent=del? 'delete' : 'discard';
+    el('Ask').classList.add('on'); el('Box').inert=true; el('Cancel').focus();
+  }
+  function answer(yes){
+    const p=pending; pending=null; el('Ask').classList.remove('on'); el('Box').inert=false;
+    p.from.focus(); if(yes) p.action()
+  }
+  function close(){
+    if(pending) return answer(false);
+    if(!busy) ask(()=>{ el('M').classList.remove('on'); $('#bLetters').focus() })
+  }
+  async function send(data,msg){
+    const from=document.activeElement;
+    busy=true; el('M').focus(); el('Fields').disabled=true; el('X').disabled=true; status(msg);
+    const j=await api(data);
+    if(j&&j.msg===missing){
+      const list=await api({action:'list'});
+      if(list&&list.ok){
+        groups=list.groups; fronts=list.fronts;
+        const g=groups.find(g=>g.id===current.id);
+        current.missing=g? g.missing : pages.filter(n=>!fronts.includes(n)); draw()
+      }
+    }
+    busy=false; el('Fields').disabled=false; el('X').disabled=false;
+    if(el('M').contains(from)) from.focus();
+    if(!j||!j.ok){ status(j&&j.msg||'No answer from the app',true); return null }
+    return j
+  }
+  async function show(selection){
+    if(busy||el('M').classList.contains('on')) return;
+    groups=[]; fronts=[]; stamp=Date.now(); edit(); el('M').classList.add('on'); el('M').focus();
+    const j=await send({action:'list'},'loading…');
+    if(!j){ el('Fields').disabled=true; el('X').focus(); return }
+    groups=j.groups; fronts=j.fronts||ipNomi().filter(front);
+    if(selection) edit(null,selection);
+    else edit(groups.find(g=>g.id===recent)||groups[0]);
+  }
+  el('Group').onchange=()=>{
+    const g=groups.find(g=>g.id===el('Group').value); el('Group').value=current.id; ask(()=>edit(g))
+  };
+  el('New').onclick=()=>ask(()=>edit());
+  el('Title').oninput=controls; el('Format').onchange=controls; el('Add').oninput=options;
+  el('Append').onclick=()=>{
+    let n=el('Add').value.trim().toUpperCase();
+    if(/^\d+$/.test(n)) n='CS_'+n.padStart(4,'0');
+    if(!fronts.includes(n)||pages.includes(n)||lost(n)){ status(lost(n)? missing : 'Choose a photo number that is not already in this letter.',true); el('Add').select(); return }
+    pages.push(n); el('Add').value=''; draw(); el('Pages').scrollTop=el('Pages').scrollHeight; el('Add').focus()
+  };
+  el('Pages').onclick=e=>{
+    const b=e.target.closest('button[data-step]'); if(!b) return;
+    const i=pages.indexOf(b.closest('li').dataset.page), a=b.dataset.step;
+    let k=i;
+    if(a==='remove') pages.splice(i,1);
+    else{ k=i+(a==='up'?-1:1); [pages[i],pages[k]]=[pages[k],pages[i]] }
+    draw(); const row=el('Pages').children[Math.min(k,pages.length-1)];
+    if(!row) return el('Add').focus();
+    (row.querySelector('[data-step="'+a+'"]:enabled')||row.querySelector('button:enabled')).focus();
+  };
+  el('Save').onclick=async()=>{
+    const j=await send({action:'save',id:current.id,title:title(),pages},'saving…'); if(!j) return;
+    groups=[j.group,...groups.filter(g=>g.id!==j.group.id)]; edit(j.group); status('Letter saved.');
+  };
+  el('Delete').onclick=()=>ask(async()=>{
+    if(!await send({action:'delete',id:current.id},'deleting…')) return;
+    groups=groups.filter(g=>g.id!==current.id); edit(groups[0]); status('Letter deleted.');
+  },true);
+  el('Export').onclick=async()=>{
+    el('Open').hidden=true; el('Folder').textContent='';
+    const j=await send({action:'export',id:current.id,fmt:el('Format').value},'Exporting pages…'); if(!j) return;
+    status(j.files.length+' pages exported.'); el('Folder').textContent=j.folder; el('Open').hidden=false; el('Open').focus()
+  };
+  el('Open').onclick=async()=>{
+    const msg=el('Status').textContent;
+    if(await send({action:'open',id:current.id},'loading…')) status(msg);
+  };
+  el('Confirm').onclick=()=>answer(true); el('Cancel').onclick=()=>answer(false); el('X').onclick=close;
+  el('M').onclick=e=>{ if(e.target===el('M')) close() };
+  el('M').addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'){ e.preventDefault(); close() }
+    if(busy){ e.preventDefault(); return }
+    if(!pending){
+      if(e.key==='Enter'&&e.target===el('Add')){ e.preventDefault(); el('Append').click() }
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); el('Save').click() }
+    }
+    if(e.key==='Tab'){
+      const items=[...(pending?el('Ask'):el('Box')).querySelectorAll('button:enabled,input:enabled,select:enabled')].filter(x=>x.offsetWidth);
+      if(e.target===(e.shiftKey?items[0]:items[items.length-1])){ e.preventDefault(); items[e.shiftKey?items.length-1:0].focus() }
+    }
+  });
+  addEventListener('beforeunload',e=>{
+    if(el('M').classList.contains('on')&&dirty()){ e.preventDefault(); e.returnValue='' }
+  });
+  $('#bLetters').onclick=()=>{ click(1500,.02); show() };
+  return {show,close,front}
+})();
 /* (5.33) TASTO DESTRO su una scheda (idea di depahk, #15): tutto quello che si puo' fare con quella foto, o con quelle selezionate se e' una di loro */
 let CTX=null;
 function ctxApri(e,c){ const n=c.dataset.n, id=nomeId(n)===n? n : '', tante=!!id&&SEL.has(id)&&SEL.size>1, N=tante? [...SEL] : [n], b=q=>!!c.querySelector(q), m=$('#ctxM'); CTX={c,n,N,tante,x:e.clientX,y:e.clientY};
   const v=(a,t,k)=>`<button data-a="${a}"${k?' class="'+k+'"':''}>${t}</button>`;
-  m.innerHTML=`<div class="rl notr">${tante? SCN_I18N.t(`${N.length} photos`) : nomeEsc((S.nomi||{})[id]? S.nomi[id]+' · '+n : n)}</div>`+(tante? '' : v('apri','open')+(b('.rs')? v('edit','edit…')+v('dritta','straighten…') : ''))+(id? v('preset','preset or film look…')+v('dati','labels and data…')+v('anima','animate…') : '')+(!tante&&id? v('nome','rename') : '')
+  m.innerHTML=`<div class="rl notr">${tante? SCN_I18N.t(`${N.length} photos`) : nomeEsc((S.nomi||{})[id]? S.nomi[id]+' · '+n : n)}</div>`+(tante? '' : v('apri','open')+(b('.rs')? v('edit','edit…')+v('dritta','straighten…') : ''))+(id? v('preset','preset or film look…')+v('dati','labels and data…')+v('anima','animate…') : '')+(N.every(LETTERS.front)? v('letters','new letter…') : '')+(!tante&&id? v('nome','rename') : '')
     +`<hr>`+v('sx','rotate left')+v('dx','rotate right')+(!tante&&b('.rc')? v('taglio','cut again…') : '')+(b('.ai')? v('leggi','read again') : '')+(!tante&&b('.sw2')? v('fronte','change its front…') : !tante&&/^CS_\d{4,}$/.test(n)? v('retro','this is a back…') : '')
     +`<hr>`+(!tante&&nomeId(n)? v('scegli',SEL.has(nomeId(n))? 'deselect' : 'select') : '')+v('via','delete…','ko');
   m.hidden=false; m.style.left=Math.max(4,Math.min(innerWidth-m.offsetWidth-6,e.clientX))+'px'; m.style.top=Math.max(4,Math.min(innerHeight-m.offsetHeight-6,e.clientY))+'px'; m.querySelector('button').focus({preventScroll:true}) }
 async function ctxFai(a){ const {c,n,N,tante,x,y}=CTX, id=nomeId(n), su=q=>{ const b=c.querySelector(q); if(b) b.click() };
   if(a==='apri') post('/api/open',{name:n}); else if(a==='edit') openCmp(n); else if(a==='dritta') openCmp(n,'straighten'); else if(a==='dati') openLog(N); else if(a==='nome') nomeEdit(c.querySelector('.cnw')); else if(a==='taglio') su('.rc'); else if(a==='leggi'){ if(!tante) su('.ai'); else jpost('/api/reanalyse',{nomi:N}).then(j=>toast(j&&j.ok? `READING ${N.length} PHOTOS AGAIN` : 'THE READER IS OFF: CHOOSE ONE IN SCANNER')) } else if(a==='retro') openPick(n); else if(a==='fronte') su('.sw2'); else if(a==='scegli') selTocca(n,false); else if(a==='via') delChiedi(N); else if(a==='anima') anDaFoto(N);
+  else if(a==='letters') LETTERS.show(N);
   else if(a==='preset'){ if(!tante){ SEL.clear(); SEL.add(id); SELU=id; selPaint() } preMenu({getBoundingClientRect:()=>({left:x,top:y,bottom:y,right:x,width:0,height:0})},'sel') }
   else if(a==='sx'||a==='dx'){ const k=a==='sx'? 1 : 3; if(!tante) return su(`[data-k="${k}"]`); toast(`ROTATING ${N.length} PHOTOS…`); for(const q of N){ const w=[...document.querySelectorAll('.card')].find(z=>z.dataset.n===q); await post('/api/rotate',{name:w? w.dataset.n : q,k}) } toast('DONE') } }
 $('#cards').addEventListener('contextmenu',e=>{ const c=e.target.closest('.card'); if(!c||e.target.closest('input')) return; e.preventDefault(); e.stopPropagation(); $('#preM').hidden=true; click(1500,.02); ctxApri(e,c) });
@@ -5627,7 +5839,7 @@ addEventListener('click',e=>{ if(e.detail&&e.target.classList&&e.target.classLis
     if(m.classList.contains('on') && !was) m.style.zIndex=++zN; else if(!m.classList.contains('on')) m.style.zIndex='' }));
   document.querySelectorAll('.modal').forEach(m=>mo.observe(m,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
   const CLOSE={cmp:cmpEsc, pick:()=>closePick(), logm:()=>logChiudi(), readm:()=>$('#readm').classList.remove('on'), setm:()=>$('#setm').classList.remove('on'), foldm2:()=>$('#foldm2').classList.remove('on'),
-    devm:()=>closeDevs(), repm:()=>closeRep(), tool:()=>closeTool(), delm:()=>delChiudi(), guim:()=>guiChiudi(),
+    devm:()=>closeDevs(), repm:()=>closeRep(), tool:()=>closeTool(), delm:()=>delChiudi(), guim:()=>guiChiudi(), lettersM:LETTERS.close,
     ppl:()=>{ if(typeof pplFrom!=='undefined' && pplFrom){ pplFrom=null; pplPaint() } else $('#ppl').classList.remove('on') },
     anfo:()=>anfoChiudi(),
     anx:()=>anxChiudi(), labm:()=>{ if($('#labAsk').classList.contains('on')) labAskCancel(); else if(labMenuOn()) labMenu(false); else if(LAB.picking){ LAB.picking=false; labPaint() } else labAskClose() } };
