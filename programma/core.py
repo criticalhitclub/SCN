@@ -3034,7 +3034,7 @@ def export_file(src, dst, fmt, bit=16, dpi_max=0):
     try:                                                                # (5.33) INFO: autore, diritti, data e testo anche come EXIF
         import iptc; mio = iptc.valori(xmp) if iptc.di(nm) else {}
     except Exception: mio = {}
-    if mio.get('date'): date = engine.parse_date(mio['date']) or date
+    if mio.get('date'): date = iptc.data_info(mio['date']) or date
     ex = _exif_bytes(nm, date, mio.get('description') or desc, _scan_time(nm), dpi, '; '.join(mio.get('creator') or []), mio.get('copyright') or '')
     kw = {'dpi': tuple(int(round(float(v))) for v in dpi), 'exif': ex}
     if icc: kw['icc_profile'] = icc
@@ -3206,10 +3206,10 @@ def sync_exports(rows, is_busy=lambda: False):
         if re.fullmatch(r'CS_\d{4}', src):                      # il fronte prende data e testo dal suo retro
             for suf in LY.back_suffixes():   # (5.03)
                 q = os.path.join(DIR_PRONTE, src + suf + '.png')
-                if os.path.exists(q): bk = f'{os.path.getmtime(q):.0f}'; break
+                if os.path.exists(q): bk = os.stat(q); break
         import iptc; im_ = iptc.impronta(src)
-        key = f'{os.path.getmtime(sp):.0f}|{bk}|{fmt}' + (f'|i{im_}' if im_ else '')
         old = man.get(src) or {}
+        key = copie.chiave_copia(os.stat(sp), bk, fmt + (f'|i{im_}' if im_ else ''), old)
         if old.get('file') == dst + ext and old.get('key') == key and os.path.exists(dp): continue
         op = os.path.join(DIR_EXPORT, old.get('file') or '')
         if old.get('file') and old.get('key') == key and os.path.isfile(op) and not os.path.exists(dp) and old['file'].lower() not in tgt:

@@ -85,6 +85,15 @@ def segnate():
     return {k: 1 for k, v in _foto().items() if any(v.values())}
 
 
+def data_info(v):
+    """Anno, mese e giorno di INFO. Un anno esplicito in formato ISO non è una stima dell'OCR."""
+    m = re.fullmatch(r'(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?', v)
+    if not m: return _core().engine.parse_date(v)
+    y, mo, d = (int(s) if s else None for s in m.groups())
+    if (mo is not None and not 1 <= mo <= 12) or (d is not None and not 1 <= d <= 31): return None
+    return y, mo, d
+
+
 def pulisci(k, v):
     """un campo come arriva dalla finestra -> testo (o elenco) in ordine"""
     togli = lambda s: re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]', '', str(s))
@@ -96,9 +105,8 @@ def pulisci(k, v):
     v = re.sub(r'\s+', ' ', v)[:500]
     if k == 'country_code': return re.sub(r'[^A-Za-z]', '', v).upper()[:3]
     if k == 'date' and v:
-        m = re.fullmatch(r'(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?', v)
-        t = (int(m[1]), int(m[2]) if m[2] else None, int(m[3]) if m[3] else None) if m else _core().engine.parse_date(v)
-        if not t or (t[1] is not None and not 1 <= t[1] <= 12) or (t[2] is not None and not 1 <= t[2] <= 31):
+        t = data_info(v)
+        if not t:
             raise ValueError('Date not understood. Write it like 1958, 1958-07 or 1958-07-27.')
         return f'{t[0]:04d}' + (f'-{t[1]:02d}' if t[1] else '') + (f'-{t[2]:02d}' if t[1] and t[2] else '')
     return v

@@ -100,6 +100,17 @@ core.nomi_set({'CS_0003': 'Il molo'}); core.rebuild_catalog(); n = [f for f in o
 ok('il nome della scheda e\' anche il titolo', iptc.valori(iptc.leggi_file(c_)).get('title') == 'Il molo')
 iptc.scrivi_ora(iptc.salva('CS_0003', dict(iptc.info('CS_0003')['campi'], headline='Porto'))); ok('la copia col nome si aggiorna', bool(n) and iptc.valori(iptc.leggi_file(os.path.join(core.DIR_NOMI, n[0]))).get('headline') == 'Porto', n)
 
+print('date di INFO anche fuori dagli anni delle foto di archivio')
+for data, giorno in [('2020-07-27', '2020:07:27'), ('2020-07', '2020:07:01'), ('2020', '2020:01:01')]:
+    iptc.scrivi_ora(iptc.salva('CS_0002', {'date': data}))
+    for fmt, est in (('jpeg', '.jpg'), ('tiff', '.tif')):
+        q = os.path.join(TMP, 'data' + est)
+        core.export_file(b, q, fmt)
+        with Image.open(q) as im:
+            scatto = im.getexif().get_ifd(0x8769).get(0x9003)
+        ok(f'{fmt}: INFO {data}, data parziale in XMP e completa in EXIF',
+           V(q).get('date') == data and scatto == giorno + ' 12:00:00', scatto)
+
 print('pellicola')
 r1, r2 = fotogramma('R0001_01'), fotogramma('R0001_02'); h2 = sha(r2 + '.tif'), sha(r2 + '.jpg'); pt = film.load_raw(r1 + '.tif')[0].tobytes(); pj = pixel(r1 + '.jpg'); mt = os.stat(r1 + '.tif').st_mtime_ns
 iptc.scrivi_ora(iptc.salva('R0001_01', TUTTI)); iptc.controlla()
