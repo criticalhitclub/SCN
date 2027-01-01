@@ -269,7 +269,8 @@ The DOCUMENTS tab treats written pages as pages, not photographs (`documenti.py`
 
 ![Three photos selected in the LOG get the same labels and collection](docs/img/info.gif)
 
-- **Labels** go on and off many photos at once, without touching the other labels each photo has. Click a label in the list to see only those photos; the search also looks in labels and titles.
+- **Labels** go on and off many photos at once, without touching the other labels each photo has. Click a label in the list for an exact match. For example, clicking *Roma* leaves out *Romagna*. The search box finds both, and also looks in titles, scan dates, names and notes.
+- **Filters** in LOG narrow the whole archive before results are shown in pages of 250 scans. Combine a label, person, place, photo date, event, collection or source, inventory number and recognised text. Enter `1958` or `1958-07` to match a year or month in the original photo date in INFO. Person includes names you assigned in PEOPLE. Place also uses the photo catalog. Recognised text searches existing readings of pictures and backs without running OCR. Use **clear** to reset the search and all filters.
 - **Fields**: title, headline, description, people shown, organisations, event, date (also partial: `1958`, `1958-07`); sublocation, city, province or state, country, country code; author, role, credit line, email, website, copyright notice, terms of use; collection or source, inventory number, the physical object, job identifier, instructions, description writer.
 - **Only what you change is written.** Where the selected photos have different values the field says so, and stays as it is unless you type in it. **Undo** takes back the last save.
 - **A standard, inside the file**: 26 fields of **IPTC Core and Extension** as XMP (labels are its keywords), in PNG, JPEG and TIFF.
