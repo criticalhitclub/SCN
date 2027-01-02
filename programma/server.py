@@ -99,7 +99,7 @@ try:
     try: core.MODEL_RANK.update(deep.RANK)          # chi legge meglio: cambiando modello non si rifa' tutto in peggio
     except Exception: pass
     import colour
-    from core import NOWIN, log_line, load_state, save_state, PREVIEW_DPI, DIR_PRONTE   # (5.03) OUT: si usa core.OUT
+    from core import NOWIN, log_line, load_state, save_state, PREVIEW_DPI
 except Exception:
     _fatal('A component is missing or a file is damaged. Run DIAGNOSI.bat and send diagnosi.txt.\n'   # (5.01) prima della finestra: inglese + italiano
            'Manca un componente o un file e\' danneggiato. Esegui DIAGNOSI.bat e manda diagnosi.txt.\n\n'
@@ -107,7 +107,6 @@ except Exception:
 
 import macchina
 import layout as LY                                                     # (5.03) i nomi dell'archivio
-DIR_MINI = core.DIR_MINI; os.makedirs(DIR_MINI, exist_ok=True)          # (5.03) quella di core (era definita due volte)
 
 
 # ------------------------------------------------------------------ archivio: conteggio reale dalla cartella
@@ -1393,7 +1392,14 @@ def assign_back(back, front, k):
         return new
 
 
-HUB = Hub()
+def _apri_hub():
+    global HUB, DIR_PRONTE, DIR_MINI
+    DIR_PRONTE, DIR_MINI = core.DIR_PRONTE, core.DIR_MINI
+    HUB = Hub()
+
+
+HUB = None
+if core.OUT is not None: _apri_hub()
 
 
 def _pan_spingi(q, tipo, **d):
@@ -1935,6 +1941,41 @@ def list_themes():
 _REFUSED = [0]                                       # (5.0) richieste rifiutate da _foreign (per non riempire il log)
 
 
+def _scegli_cartella(data):
+    act = data.get('action')
+    if act == 'pick':
+        p = core.pick_folder_native((core.out_scelta() or os.path.dirname(core.OUT)) if HUB else None)
+        if p is None: return {'ok': False, 'nodialog': True}
+        if not p: return {'ok': False, 'cancel': True}
+    elif act == 'set' and isinstance(data.get('path'), str) and data['path'].strip():
+        p = data['path']
+    elif act == 'reset':
+        p = ''
+    else:
+        return {'ok': False, 'error': 'bad action'}
+    ok, msg, nxt = core.set_out_folder(p)
+    return {'ok': ok, 'msg': msg, 'next': nxt, 'now': core.OUT}
+
+
+_RECUPERO = threading.Lock()
+_ULTIMO_PING = None
+
+
+def _recupera_archivio(data):
+    """Solo durante l'avvio. Due finestre non possono scegliere due archivi diversi."""
+    if not _RECUPERO.acquire(blocking=False): return {'ok': False}
+    try:
+        if HUB is not None: return {'ok': True}
+        if data.get('action') != 'retry':
+            risposta = _scegli_cartella(data)
+            if not risposta['ok']: return risposta
+        if not core.apri_archivio(): return {'ok': False}
+        _apri_hub()
+        return {'ok': True}
+    finally:
+        _RECUPERO.release()
+
+
 class Servitore(ThreadingHTTPServer):
     """(5.34) la finestra che chiude una connessione non e' un errore: avvio.log si riempiva di traceback (visto su macOS). Solo se a cadere
     e' la connessione della richiesta: un errore di rete dentro un comando di SCN, e tutto il resto, si scrive come prima"""
@@ -2003,7 +2044,14 @@ class Handler(BaseHTTPRequestHandler):
             pass          # (4.25) la finestra ha smesso di aspettare la risposta (chiusa, o la domanda e' superata): niente da dire
 
     def do_GET(self):
+        global _ULTIMO_PING
         u = urlparse(self.path); p = u.path
+        if HUB is None:
+            if p == '/api/ping':
+                _ULTIMO_PING = time.monotonic()
+                return self._send(200, dict(app='SCN', version=VERSION, code=CODE, busy=False, ready=False, recovery=True), cors=True)
+            if p not in ('/', '/index.html', '/api/outdir') and not p.startswith('/lingue/'):
+                return self._send(503, {'error': 'archive unavailable'})
         if p.startswith('/api/'):
             try:
                 nq_ = parse_qs(u.query).get('name')
@@ -2019,7 +2067,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if p in ('/', '/index.html'):
                 import lingua
-                pagina = open(os.path.join(HERE, 'ui.html'), 'rb').read()      # (5.32) con la lingua scelta con la bandierina, se SCN la sa
+                file = 'ui.html' if HUB is not None else 'recupero.html'
+                with open(os.path.join(HERE, file), 'rb') as fh: pagina = fh.read()      # (5.32) con la lingua scelta con la bandierina, se SCN la sa
                 return self._send(200, pagina.replace(b'<html lang="en">', f'<html lang="en" data-lingua="{lingua.scelta()}">'.encode(), 1), 'text/html; charset=utf-8')
             if p == '/events':
                 return self.events()
@@ -2038,10 +2087,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r'[a-z]{2}', name) or not os.path.isfile(f): return self._send(404, b'', 'application/json')
                 return self._send(200, open(f, 'rb').read(), 'application/json; charset=utf-8')
             if p == '/api/outdir':
-                sc = core.out_scelta()
-                nx, npf = LY.choose(sc, chosen=True) if sc else (core.OUT_STANDARD, core.PROF_STANDARD)   # (5.03) e con quali nomi
+                try:
+                    sc = core.out_scelta()
+                    nx, npf = LY.choose(sc, chosen=True) if sc else (core.OUT_STANDARD, core.PROF_STANDARD)
+                except (OSError, ValueError):
+                    sc, nx, npf = '', core.CARTELLA_CFG, None
                 return self._send(200, {'now': core.OUT, 'chosen': sc or '', 'next': nx, 'profile': core.PROFILO, 'next_profile': npf,
-                                        'standard': core.OUT_STANDARD, 'failed': bool(core.OUT_SCELTA_AVVIO) and core.OUT == core.OUT_STANDARD})
+                                        'standard': core.OUT_STANDARD, 'failed': HUB is None})
             if p == '/api/state':
                 return self._send(200, HUB.snapshot())
             if p == '/api/archivio':
@@ -2153,6 +2205,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
+        if HUB is None and p not in ('/api/recupero', '/api/quit'):
+            return self._send(503, {'ok': False, 'error': 'archive unavailable'})
         if p == '/api/lut_carica':                      # (5.33) un LUT (o uno zip di LUT) dalla finestra EDIT: corpo binario, nome nella query
             import lut
             try:
@@ -2211,6 +2265,11 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict): data = {}
         except (ValueError, UnicodeDecodeError):
             return self._send(400, {'error': 'bad request'})
+        if p == '/api/recupero':
+            return self._send(200, _recupera_archivio(data))
+        if HUB is None and p == '/api/quit':
+            _QUITTING[0] = True
+            return self._send(200, {'ok': True})
         h = HUB
         if p != '/api/rotate':                          # (4.86) le copie girate in coda di queste foto prima di toccarle
             try:
@@ -2374,20 +2433,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, r)
             elif p == '/api/outdir':
                 # (4.96) la cartella dell'archivio: scegli (finestra del sistema), scrivi un percorso, o torna standard
-                act = data.get('action')
-                if act == 'pick':
-                    got = core.pick_folder_native(core.out_scelta() or os.path.dirname(core.OUT))
-                    if got is None: return self._send(200, {'ok': False, 'nodialog': True})
-                    if not got: return self._send(200, {'ok': False, 'cancel': True})
-                    ok, msg, nxt = core.set_out_folder(got)
-                elif act == 'set':
-                    ok, msg, nxt = core.set_out_folder(data.get('path') or '')
-                elif act == 'reset':
-                    ok, msg, nxt = core.set_out_folder('')
-                else:
-                    return self._send(400, {'error': 'bad action'})
-                h.set_status(msg, 'ok' if ok else 'warn')
-                return self._send(200, {'ok': ok, 'msg': msg, 'next': nxt, 'now': core.OUT})
+                risposta = _scegli_cartella(data)
+                if 'msg' in risposta: h.set_status(risposta['msg'], 'ok' if risposta['ok'] else 'warn')
+                return self._send(400 if 'error' in risposta else 200, risposta)
             elif p == '/api/cartella':
                 # (5.32) FOLDER: apri, cartelle recenti, nomi / sottocartelle / formati / automazioni
                 import copie
@@ -3899,7 +3947,15 @@ if __name__ == '__main__':
         except OSError: log_line('porta non scritta: ' + traceback.format_exc()[-200:])
     srv.daemon_threads = True
     # il server risponde SUBITO (la schermata di caricamento passa all'app), la pulizia dello scanner va dopo
+    in_recupero = HUB is None
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if in_recupero:
+        # In attesa risponde solo la pagina di scelta. Niente scanner, import, copie o pulizia dell'archivio.
+        if '--no-window' not in sys.argv: open_window(port)
+        while HUB is None:
+            if _QUITTING[0] or (_ULTIMO_PING and not _RECUPERO.locked() and time.monotonic() - _ULTIMO_PING > 25):
+                sys.exit(0)
+            time.sleep(.1)
     HUB.status, HUB.status_kind = 'Starting: freeing the scanner…', 'warn'
     try:                                               # (5.33) i file provvisori rimasti se SCN o il PC si e' spento a meta' di una scrittura
         import upath
@@ -3962,6 +4018,6 @@ if __name__ == '__main__':
     if HUB.status.startswith('Starting'): HUB.set_status('Ready.', 'ok')
     esito_update()                                       # (5.32)
     log_line(f'SCN {VERSION} avviato sulla porta {port} in {time.time() - T_START:.1f} s')
-    if '--no-window' not in sys.argv:
+    if not in_recupero and '--no-window' not in sys.argv:
         open_window(port)
     while True: time.sleep(3600)

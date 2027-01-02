@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SCN</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0d;color:#e8e6df;font:16px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+main{width:min(88vw,38rem);padding:2rem 0}
+header{border-bottom:2px solid;font-weight:900;letter-spacing:.07em;padding-bottom:.5rem}
+h1{font-size:clamp(1.45rem,4vw,2rem);line-height:1.2}
+code{display:block;overflow-wrap:anywhere;padding:.6rem .8rem;background:#232321;color:#f5f4ec}
+p{color:#c6c5be}
+button,input{font:inherit;border:1px solid #9a9992;background:transparent;color:inherit;padding:.6rem .9rem}
+button{font-weight:650;font-size:.88rem;cursor:pointer;margin:.35rem .35rem .35rem 0}
+button:hover,button:first-child{background:#e8e6df;color:#111110}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid #ff756f;outline-offset:3px}
+section{margin-top:1.5rem;border-top:1px solid #51514b}
+input{display:block;width:100%;box-sizing:border-box;margin:.35rem 0}
+form{margin-top:1rem}
+#msg{min-height:1.5em;color:#ff938e}
+</style></head>
+<body><main>
+<header>SCN</header>
+<h1 data-t>Archive folder unavailable</h1>
+<code id="chosen"></code>
+<p data-t>Scanning, imports and backups are paused. Reconnect the drive and retry, or choose another folder.</p>
+<div><button data-action="retry" data-t>RETRY</button><button data-action="pick" data-t>CHOOSE FOLDER…</button></div>
+<form hidden>
+  <label for="path" data-t>Type the full path of the folder:</label>
+  <input id="path" required autocomplete="off" spellcheck="false">
+  <button data-t>USE THIS FOLDER</button>
+</form>
+<section>
+  <p data-t>You can also switch to the local archive. SCN will remember your choice. Existing scans will stay where they are.</p>
+  <code id="local"></code>
+  <button data-action="reset" data-t>USE LOCAL ARCHIVE</button>
+</section>
+<div role="status" id="msg"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s), lang = document.documentElement.dataset.lingua || 'en';
+let dict = {};
+const t = s => dict[s] || s;
+async function info(){
+  const j = await (await fetch('/api/outdir')).json();
+  if (!j.failed) return location.replace('/');
+  $('#chosen').textContent = j.chosen || j.next;
+  $('#local').textContent = j.standard;
+}
+async function recover(action){
+  const buttons = document.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  $('#msg').textContent = '';
+  try {
+    const path = $('#path').value.trim();
+    const j = await (await fetch('/api/recupero', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,path})})).json();
+    if (j.ok) return location.replace('/');
+    if (j.nodialog){ $('form').hidden = false; $('#path').focus(); }
+    else if (!j.cancel){
+      await info();
+      $('#msg').textContent = dict[j.msg] || t('SCN cannot open this folder. Check the path and write permissions, then try again.');
+    }
+  } catch(e){ $('#msg').textContent = t('NO ANSWER FROM THE APP'); }
+  finally { buttons.forEach(b => b.disabled = false); }
+}
+async function start(){
+  document.documentElement.lang = lang;
+  if (lang !== 'en') try { dict = await (await fetch('/lingue/'+lang+'.json')).json(); } catch(e){}
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.textContent));
+  document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => recover(b.dataset.action));
+  $('form').onsubmit = e => { e.preventDefault(); recover('set'); };
+  try { await info(); } catch(e){ $('#msg').textContent = t('NO ANSWER FROM THE APP'); }
+}
+start();
+setInterval(async () => {
+  try {
+    const j = await (await fetch('/api/ping')).json();
+    if (j.app === 'SCN' && !j.recovery) location.replace('/');
+  } catch(e){}
+}, 5000);
+</script></body></html>

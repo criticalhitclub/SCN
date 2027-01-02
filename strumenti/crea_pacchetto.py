@@ -3,7 +3,7 @@ r"""Costruisce il PACCHETTO di SCN da dare agli altri: uno zip portabile (si sco
 
 Dentro ci va SOLO quello che serve a far girare l'app, scelto per elenco (non "tutto tranne..."), cosi' nello zip non
 possono finire per sbaglio le scansioni, i log, le impostazioni o i dati di chi lo prepara:
-  - i sorgenti dell'app (*.py, ui.html, splash.html), i due .bat, le icone, LEGGIMI.txt e README.txt
+  - i sorgenti dell'app (*.py, ui.html, splash.html, recupero.html), i due .bat, le icone, LEGGIMI.txt e README.txt
   - python\ (Python a 64 bit con tutti i componenti), py32\ (Python a 32 bit per il ponte TWAIN), sane\, sane_extra\
   - modelli\: solo le reti piccole che servono sempre (volti, verso delle foto)
 Fuori restano: SCANSIONI, _vecchi, log, stato dello scanner di questo PC (twain_sonda, velocita_scanner, sempre_attivo),
@@ -34,7 +34,7 @@ from dove import RADICE, PROG, MAC as MAC_DIR   # (5.34) il programma sta in "pr
 DOCS = ('LEGGIMI.txt', 'README.txt', 'BETA.txt')     # (5.32) nel repo stanno in docs, nel pacchetto accanto al programma
 IN_CIMA = ('CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt')      # (5.34) nel repo stanno in cima, nel pacchetto accanto al programma
 ROOT = 'SCN'                                    # cartella dentro lo zip
-TOP_FILES = ['SCN.bat', 'DIAGNOSI.bat', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html',
+TOP_FILES = ['SCN.bat', 'DIAGNOSI.bat', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html', 'recupero.html',
              'scn.ico', 'scn_icon.svg', 'scn_logo.svg']
 MAC = '--mac' in sys.argv                       # (4.17) SCN.app per macOS
 UNIX = '--unix' in sys.argv or MAC              # (4.17) pacchetto per Linux (e il contenuto di SCN.app)
@@ -52,19 +52,19 @@ LEGGIMI_FUORI = 'LEGGIMI - README.txt'
 AVVIO_EXE = os.path.join(RADICE, 'strumenti', 'avvio', 'SCN.exe')
 RIUSA = sys.argv[sys.argv.index('--riusa') + 1] if '--riusa' in sys.argv else None   # zip di prima: i file uguali si copiano gia' compressi
 if UNIX:
-    TOP_FILES = ['SCN.command', 'SCN.sh', 'requirements.txt', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html',
+    TOP_FILES = ['SCN.command', 'SCN.sh', 'requirements.txt', 'LEGGIMI.txt', 'README.txt', 'BETA.txt', 'CREDITS.txt', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'ui.html', 'splash.html', 'recupero.html',
                  'scn.ico', 'scn.icns', 'scn_icon.svg', 'scn_logo.svg']
 # (4.65) l'archivio di base del verso (le caratteristiche di 232 foto di chi ha fatto SCN) resta fuori. (4.66) Il giudice
 # del verso invece e' quello di questo PC, con le correzioni: solo numeri, nessuna foto (deciso dal team di SCN, the SCN team - 5.0)
 DIRS = ['python', 'py32', 'sane', 'sane_extra', 'temi', 'lingue', 'licenze', 'rullini']  # cartelle intere (senza __pycache__); sane_extra = driver aggiuntivi (3.77)
 MODELLI = ['yunet.onnx', 'resnet50_imagenet.onnx', 'verso.npz']
 SKIP_DIRS = {'__pycache__'}
-OBBLIGATORI = ['SCN.bat', 'server.py', 'core.py', 'engine.py', 'window.py', 'ui.html', 'python/python.exe',
+OBBLIGATORI = ['SCN.bat', 'server.py', 'core.py', 'engine.py', 'window.py', 'ui.html', 'recupero.html', 'python/python.exe',
                'python/pythonw.exe', 'py32/python.exe', 'modelli/yunet.onnx', 'modelli/verso.npz', 'README.txt', 'LEGGIMI.txt']
 if UNIX:
     DIRS = ['temi', 'lingue', 'licenze', 'rullini']
     MODELLI = ['yunet.onnx', 'verso.npz']   # (4.19) la rete del verso (100 MB) la scarica SCN al primo avvio
-    OBBLIGATORI = ['SCN.command', 'SCN.sh', 'requirements.txt', 'server.py', 'core.py', 'engine.py', 'upath.py', 'ui.html',
+    OBBLIGATORI = ['SCN.command', 'SCN.sh', 'requirements.txt', 'server.py', 'core.py', 'engine.py', 'upath.py', 'ui.html', 'recupero.html',
                    'modelli/yunet.onnx', 'modelli/verso.npz', 'README.txt', 'LEGGIMI.txt']
 if MAC:                                          # (4.21) l'app ha tutto dentro: niente SCN.sh / SCN.command (sono per Linux)
     MODELLI = ['yunet.onnx', 'resnet50_imagenet.onnx', 'verso.npz']   # anche la rete del verso: niente download

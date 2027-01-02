@@ -687,10 +687,14 @@ def _mac_chiedi_cartella():
             _log('cartella delle scansioni: non scelta (restano in ' + HERE + ')'); return
         p = dove[scelta] or _osa(_AS_ALTRA, qa).rstrip('/')
         if not p: continue
-        prova = os.path.join(p, f'.scn_prova_{os.getpid()}')
         try:
+            import layout, tempfile
             os.makedirs(p, exist_ok=True)
-            open(prova, 'w').close(); os.remove(prova)
+            # La prima creazione e' una scelta esplicita, ai successivi avvii la cartella deve esserci.
+            radice, _ = layout.choose(p, chosen=True)
+            if not os.path.isdir(radice): os.mkdir(radice)
+            with tempfile.NamedTemporaryFile(dir=radice, prefix='.scn_prova_') as prova:
+                prova.write(b'SCN')
         except Exception as e:
             _log(f'cartella delle scansioni non scrivibile: {p} ({e})')
             try: _osa(_AS_AVVISO, err, p, err2)
