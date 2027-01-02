@@ -1126,12 +1126,11 @@ class Worker(threading.Thread):
         p.info.pop('pages', None)
         self.say('busy', on=False, text=f'Shared scanner: done for {p.nome}.')
 
-    def do_feeder(self, dpi=300, color=True, duplex=False, max_pages=0, source='feeder', mode=None, opts=None):
+    def do_feeder(self, dpi=300, color=True, duplex=False, max_pages=0, source='feeder', mode=None, opts=None, review=False):
         """DOCUMENTI. (3.78) dall'ALIMENTATORE (ADF): tutte le pagine caricate, anche fronte/retro. (3.82) anche dal
         VETRO, una pagina per volta, e ogni pagina viene resa leggibile (documenti.py): raddrizzata, carta pulita, via
         i buchi, via le pagine vuote. Le pagine vanno in SCANSIONI\\documenti\\DOC_data_ora\\ (una PNG per pagina).
-        Dall'alimentatore il PDF si fa subito; dal vetro le pagine si accumulano finche' non si chiede il PDF."""
-        import subprocess, documenti
+        Dal vetro e dall'alimentatore con review le pagine si accumulano finche' non si chiede il PDF."""
         opts = dict(DOC_OPTS, **(opts or {})); mode = mode if mode in ('color', 'gray', 'bw') else ('color' if color else 'gray')
         dout = doc_dir()
         if source == 'glass':
@@ -1146,19 +1145,24 @@ class Worker(threading.Thread):
         prefix = os.path.join(dout, '_pag')
         self.say('busy', on=True, text=f'Document feeder: scanning all the pages at {dpi} dpi' + (' (both sides)' if duplex else '') + '…')
         info, files = self._feeder_pass(dpi, color, duplex, max_pages, prefix)
-        raw = []
-        for f in files:
-            img, _ = load_any(f); raw.append((img, info.get('dpi') or dpi))
+        if not files: raise RuntimeError('Document feeder: no pages came out of the scanner.')
+        for i, f in enumerate(files):
+            img, _ = load_any(f)
+            self._doc_pages([(img, info.get('dpi') or dpi)], dout, mode, opts, duplex=bool(info.get('duplex')), start=i, total=len(files))
+            del img
             try: os.remove(f)
             except OSError: pass
-        if not raw: raise RuntimeError('Document feeder: no pages came out of the scanner.')
-        self._doc_pages(raw, dout, mode, opts, duplex=bool(info.get('duplex')))
         if not DOC['pages']: raise RuntimeError('Document feeder: every page was blank.')
         if info.get('interrotto'):                             # (5.33) inceppato a meta': le pagine fatte restano nel documento, il PDF si fa quando ci sono tutte
             n = len(DOC['pages']); self.say('doc', pages=n, folder=dout)
             self.say('busy', on=False, text=f'The feeder stopped after {n} page{"s" if n != 1 else ""}: they are kept. Load the other pages and press SCAN ALL, or press MAKE PDF.'); log_line('alimentatore interrotto: ' + info['interrotto'])
             self.say('ding', ok=False); return
-        self.do_doc_pdf(text=bool(opts.get('text')))
+        if review:
+            self.say('doc', pages=len(DOC['pages']), folder=dout)
+            self.say('busy', on=False, text='Documents: review the pages, then press MAKE PDF.')
+            self.say('ding', ok=True)
+        else:
+            self.do_doc_pdf(text=bool(opts.get('text')))
         if info.get('dubbio'):                                 # (5.33) finito con un errore che non si conosce: il PDF c'e', ma l'ultimo foglio si controlla
             n = len(files); nuovo = feeder_fine(str(info.get('name') or scanner_name() or CFG.get('id') or CFG.get('backend') or ''), info['dubbio'])
             log_line(f'alimentatore: errore sconosciuto dopo {n} pagine, a vassoio vuoto: {info["dubbio"]}' + ('' if nuovo else ' (come le altre volte: questo scanner dice cosi\' che i fogli sono finiti)'))
@@ -1233,52 +1237,72 @@ class Worker(threading.Thread):
         info = json.load(open(prefix + '.json', encoding='utf-8')); os.remove(prefix + '.json')
         return info, info.get('pages') or []
 
-    def _doc_pages(self, raw, dout, mode, opts, duplex=False):
+    def _doc_pages(self, raw, dout, mode, opts, duplex=False, start=0, total=None):
         """pagine grezze [(immagine, dpi)] -> pulite e salvate nella cartella del documento"""
         import documenti
-        for i, (img, d) in enumerate(raw, 1):
-            self.say('status', text=f'Documents: cleaning page {i} of {len(raw)}…')
+        _doc_ready()
+        for i, (img, d) in enumerate(raw, start + 1):
+            self.say('status', text=f'Documents: cleaning page {i} of {total or len(raw)}…')
             if opts.get('blank') and documenti.is_blank(img, d):
-                DOC['vuote'] += 1; log_line(f'documenti: pagina {i} vuota, saltata'); continue
+                if DOC['pages']: _doc_commit(DOC['pages'], vuote=DOC['vuote'] + 1)
+                else: DOC['vuote'] += 1
+                log_line(f'documenti: pagina {i} vuota, saltata'); continue
             out, inf = documenti.clean_page(img, d, straighten=bool(opts.get('straighten')), clean=bool(opts.get('clean')),
                                             holes=bool(opts.get('holes')), mode=mode, crop=bool(opts.get('crop')))
             if out.ndim == 2: out = cv2.cvtColor(out, cv2.COLOR_GRAY2BGR)
-            n = len(DOC['pages']) + 1
             side = '' if not duplex else ('front' if i % 2 else 'back')
-            dst = os.path.join(dout, LY.doc_page_name(n, side))                                      # (5.03)
-            engine.save_png(dst, out, np.full(out.shape[:2], 255, np.uint8), d)
-            DOC['pages'].append(dst)
+            n = _doc_add(dout, [(out, d)], side, scan=True)
             log_line(f'documenti: pagina {n} · {inf}')
 
     def do_doc_pdf(self, text=True):
-        """(3.82) il PDF del documento aperto: A4, una pagina per foglio, col testo letto sotto l'immagine (cercabile)"""
-        import documenti, pdfout
-        pages = list(DOC['pages'])
+        """PDF cercabile in ordine di bozza. Si ruota l'immagine in memoria, mai il PNG dell'archivio."""
+        import documenti, pdfout, tempfile
+        _doc_ready()
+        pages, turns = DOC['pages'], DOC['turns']
         if not pages: raise RuntimeError('Documents: there are no pages yet. Scan a page first.')
-        texts = {}
-        if text:
-            for i, f in enumerate(pages, 1):
-                if self.cancel.is_set(): break
-                self.say('busy', on=True, text=f'Documents: reading the text of page {i} of {len(pages)}…')
-                try:
-                    img, _ = load_any(f)
-                    lines, k = documenti.read_lines(img[:, :, :3])
-                    if k:                                          # pagina girata: la si raddrizza
-                        img = np.ascontiguousarray(np.rot90(img[:, :, :3], k))
-                        engine.save_png(f, img, np.full(img.shape[:2], 255, np.uint8), _dpi_of_png(f))
-                    if lines: texts[f] = lines
-                except Exception:
-                    log_line('documenti: lettura del testo non riuscita\n' + traceback.format_exc())
+
+        def check():
+            if self.cancel.is_set() or self.hard.is_set(): raise Cancelled()
+
+        check()
         self.say('busy', on=True, text=f'Documents: {quanti(len(pages), "page")} · making the PDF…')
         os.makedirs(DIR_EXPORT, exist_ok=True)
-        out = os.path.join(DIR_EXPORT, f'DOC_{datetime.datetime.now():%Y%m%d_%H%M%S}.pdf')
-        n, skipped = pdfout.write(out, pages, title='SCN · ' + datetime.datetime.now().strftime('%Y-%m-%d'), producer='SCN', texts=texts, strict=True)
+        with tempfile.TemporaryDirectory(dir=DIR_EXPORT) as tmp:
+            pdf = os.path.join(tmp, 'document.pdf')
+            writer = pdfout.Writer(pdf, title='SCN · ' + datetime.datetime.now().strftime('%Y-%m-%d'), producer='SCN')
+            read = 0
+            try:
+                for i, f in enumerate(pages, 1):
+                    check()
+                    try:
+                        img, dpi, icc = pdfout.load_page(f)
+                        k = turns.get(f, 0)
+                        if k: img = np.ascontiguousarray(np.rot90(img, k))
+                        lines = []
+                        if text:
+                            self.say('busy', on=True, text=f'Documents: reading the text of page {i} of {len(pages)}…')
+                            lines, auto = documenti.read_lines(img, turn=f not in turns)
+                            if auto and f not in turns: img = np.ascontiguousarray(np.rot90(img, auto))
+                            if lines: read += 1
+                        check()
+                        writer.add(img, dpi, icc, lines=lines)
+                        del img
+                    except Cancelled: raise
+                    except Exception as e:
+                        raise RuntimeError(f'PDF not saved. Check page {i} ({os.path.basename(f)}) and retry. {e}') from e
+                check()
+                n = writer.close()
+            except Exception:
+                writer.abort()
+                raise
+            check()
+            out = _doc_move_file(pdf, os.path.join(DIR_EXPORT, f'DOC_{datetime.datetime.now():%Y%m%d_%H%M%S}.pdf'))
         dout, vuote = DOC['dir'], DOC['vuote']
-        log_line(f'documenti: {n} pagine in {dout} · testo su {len(texts)} · vuote saltate {vuote} · PDF {out}')
+        log_line(f'documenti: {n} pagine in {dout} · testo su {read} · vuote saltate {vuote} · PDF {out}')
         doc_new()
         self.say('doc', pages=0, folder=None)
         self.say('feeder_done', folder=dout, pdf=out, pages=n)
-        extra = (f' · {vuote} blank skipped' if vuote else '') + (f' · searchable text on {len(texts)}' if texts else '')
+        extra = (f' · {vuote} blank skipped' if vuote else '') + (f' · searchable text on {read}' if read else '')
         self.say('busy', on=False, text=f'Done: {quanti(n, "page")} in {LY.display_path("documents")} · PDF in {LY.display_path("export")}' + extra)   # (5.03)
         self.say('ding', ok=True)
         try: open_path(out)
@@ -4697,45 +4721,217 @@ def recut_apply(name, tipo=None, tune=None, ora=False, dritto=None):
             return {'ok': False, 'name': name, 'error': 'failed, nothing changed: see log.txt'}
 
 
-# ---- (3.82) DOCUMENTI: il documento aperto (le pagine scansionate finche' non si fa il PDF)
-DOC = {'dir': None, 'pages': [], 'vuote': 0}
+# ---- DOCUMENTI: una bozza per archivio. Il server serializza le modifiche, anche durante l'importazione.
+DOC = {'dir': None, 'pages': [], 'vuote': 0, 'turns': {}}
 DOC_OPTS = {'straighten': True, 'clean': True, 'holes': True, 'blank': True, 'crop': False, 'text': True}
+_DOC_LOAD = threading.Lock()
+
+
+def _doc_rev():
+    import uuid
+    return uuid.uuid4().hex
+
+
+def _doc_load():
+    """Prima lettura della sessione (doc_state), anche se il primo comando arriva prima della pagina."""
+    root = LY.path(OUT, 'documents')
+    with _DOC_LOAD:
+        if DOC.get('root') == root: return
+        path = os.path.join(root, '.scn-draft.json')
+        state = dict(root=root, path=path, dir=None, pages=[], vuote=0, turns={}, resume=False, broken=False, rev=_doc_rev())
+        try:
+            with open(path, encoding='utf-8') as fh: d = json.load(fh)
+            if d['version'] != 1 or not re.fullmatch(r'DOC_[0-9]{8}_[0-9]{6}(?:_[0-9]+)?', d['dir']):
+                raise ValueError('Unexpected document folder')
+            folder = os.path.join(root, d['dir'])
+            if os.path.islink(folder) or type(d['vuote']) is not int or d['vuote'] < 0:
+                raise ValueError('Invalid draft')
+            pages, turns, seen = [], {}, set()
+            for item in d['pages']:
+                name, k = item['name'], item.get('k')
+                if not re.fullmatch(r'(?:pag|page)_[0-9]{3,}(?:_(?:fronte|retro|front|back))?\.png', name) or name in seen:
+                    raise ValueError('Unexpected document page')
+                f = os.path.join(folder, name)
+                if os.path.islink(f): raise ValueError('Unexpected page link')
+                if k is not None:
+                    if type(k) is not int or k not in range(4): raise ValueError('Invalid rotation')
+                    turns[f] = k
+                pages.append(f); seen.add(name)
+            if not pages: raise ValueError('Empty draft')
+            state.update(dir=folder, pages=pages, turns=turns, vuote=d['vuote'], resume=True)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            log_line('documenti: bozza illeggibile ' + traceback.format_exc()[-300:])
+            state['broken'] = True
+        DOC.update(state)
+
+
+def _doc_ready():
+    _doc_load()
+    if DOC['broken'] or DOC['resume']: raise ValueError('Choose whether to resume the document or start a new one.')
+
+
+def _doc_commit(pages, turns=None, vuote=None):
+    """Pubblica la lista solo dopo la scrittura atomica. k assente = lascia scegliere il verso alla lettura del testo."""
+    if not pages:
+        doc_new()
+        return 0
+    if turns is None: turns = DOC['turns']
+    if vuote is None: vuote = DOC['vuote']
+    items = [dict(name=os.path.basename(f), k=turns.get(f)) for f in pages]
+    data = dict(version=1, dir=os.path.basename(DOC['dir']), pages=items, vuote=vuote)
+    upath.scrivi_dati(DOC['path'], data)
+    DOC.update(pages=pages, turns=turns, vuote=vuote, rev=_doc_rev())
+    return len(pages)
+
+
+def doc_state():
+    _doc_load()
+    d = DOC.copy()
+    items = [dict(name=os.path.basename(f), k=d['turns'].get(f, 0), missing=not os.path.isfile(f)) for f in d['pages']]
+    return dict(pages=len(items), rev=d['rev'], items=items, resume=d['resume'], broken=d['broken'])
+
+
+def doc_page(i):
+    """Anteprima anche prima di decidere se riprendere la bozza."""
+    _doc_load()
+    d = DOC.copy()
+    if type(i) is not int or not 0 <= i < len(d['pages']): raise ValueError('Invalid page number')
+    f = d['pages'][i]
+    return f, d['turns'].get(f, 0)
+
+
+def doc_resume():
+    _doc_load()
+    if DOC['broken']: raise ValueError('Cannot read the document draft.')
+    if DOC['resume']: DOC.update(resume=False, rev=_doc_rev())
+    return len(DOC['pages'])
 
 
 def doc_dir():
-    if not DOC['dir']:
-        DOC['dir'] = os.path.join(LY.path(OUT, 'documents'), f'DOC_{datetime.datetime.now():%Y%m%d_%H%M%S}')   # (5.03)
-    os.makedirs(DOC['dir'], exist_ok=True)
-    return DOC['dir']
+    _doc_ready()
+    os.makedirs(DOC['root'], exist_ok=True)
+    if DOC['dir']:
+        os.makedirs(DOC['dir'], exist_ok=True)
+        return DOC['dir']
+    base = os.path.join(DOC['root'], f'DOC_{datetime.datetime.now():%Y%m%d_%H%M%S}')
+    i = 1
+    while True:
+        folder = base if i == 1 else f'{base}_{i}'
+        try:
+            os.mkdir(folder)
+            DOC['dir'] = folder
+            return folder
+        except FileExistsError: i += 1
 
 
 def doc_new():
-    DOC.update(dir=None, pages=[], vuote=0)
-
-
-def doc_undo():
-    """toglie l'ultima pagina dal documento aperto: il file non si cancella, va in <cartella>\\_tolte"""
-    if not DOC['pages']: return 0
-    f = DOC['pages'][-1]
-    d = os.path.join(os.path.dirname(f), LY.doc_removed_dir()); os.makedirs(d, exist_ok=True)
-    dst = _posto_libero(os.path.join(d, os.path.basename(f)))  # anche se si rifà la stessa pagina
+    """Chiude la bozza. Le pagine restano nella loro cartella, anche se il manifest era danneggiato."""
+    _doc_load()
     try:
-        os.replace(f, dst)
+        if DOC['broken']: _doc_move_file(DOC['path'], DOC['path'] + '.damaged')
+        else: os.remove(DOC['path'])
+    except FileNotFoundError:
+        pass
+    DOC.update(dir=None, pages=[], turns={}, vuote=0, resume=False, broken=False, rev=_doc_rev())
+
+
+def doc_rotate(i, k):
+    _doc_ready()
+    f, current = doc_page(i)
+    if type(k) is not int or k not in (-1, 1, 2, 3): raise ValueError('Invalid rotation')
+    turns = DOC['turns'].copy()
+    turns[f] = (current + k) % 4
+    return _doc_commit(DOC['pages'], turns)
+
+
+def doc_move(i, to):
+    _doc_ready()
+    doc_page(i); doc_page(to)
+    pages = DOC['pages'].copy()
+    pages.insert(to, pages.pop(i))
+    return _doc_commit(pages)
+
+
+def _doc_move_file(f, target):
+    dst = _posto_libero(target)
+    try: os.replace(f, dst)
     except OSError:
         try: os.remove(dst)
         except OSError: log_line('documenti: ' + traceback.format_exc()[-300:])
         raise
-    DOC['pages'].pop()
-    return len(DOC['pages'])
+    return dst
 
 
-def _dpi_of_png(f, default=300):
+def doc_remove(i):
+    """Sposta la pagina fra le tolte, se esiste ancora. Se la bozza non si salva la rimette al suo posto."""
+    _doc_ready()
+    f, _ = doc_page(i)
+    pages = DOC['pages'].copy(); pages.pop(i)
+    turns = DOC['turns'].copy(); turns.pop(f, None)
+    dst = None
+    try: os.stat(f, follow_symlinks=False)
+    except FileNotFoundError: pass  # esclusione esplicita di una pagina mancante
+    else:
+        if os.path.islink(f) or not os.path.isfile(f): raise OSError('Not a document page')
+        d = os.path.join(os.path.dirname(f), LY.doc_removed_dir()); os.makedirs(d, exist_ok=True)
+        dst = _doc_move_file(f, os.path.join(d, os.path.basename(f)))
     try:
-        from PIL import Image
-        with Image.open(f) as im:
-            d = im.info.get('dpi'); return int(round(d[0])) if d else default
+        return _doc_commit(pages, turns)
     except Exception:
-        return default
+        if dst: os.replace(dst, f)
+        raise
+
+
+def doc_undo():
+    _doc_ready()
+    return doc_remove(len(DOC['pages']) - 1) if DOC['pages'] else 0
+
+
+def _doc_add(folder, raw, side='', scan=False):
+    """Una pagina in memoria per volta. Solo il file importato per intero entra nella bozza."""
+    used = set(DOC['pages'])
+    added = []
+    n = len(used)
+    try:
+        for img, dpi in raw:
+            while True:
+                n += 1
+                dst = os.path.join(folder, LY.doc_page_name(n, side))
+                if dst in used: continue                     # pagina mancante ancora in bozza
+                try:
+                    open(dst, 'xb').close()
+                    break
+                except FileExistsError: pass
+            added.append(dst)
+            if scan:
+                engine.save_png(dst, img, np.full(img.shape[:2], 255, np.uint8), dpi)
+            else:                                           # niente calibrazione dello scanner su file gia' pronti
+                rgb = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+                upath.scrivi(dst, lambda p: rgb.save(p, 'PNG', dpi=(dpi, dpi)))
+                del rgb
+            del img
+        if not added: raise ValueError('The file has no pages.')
+        return _doc_commit(DOC['pages'] + added)
+    except Exception:
+        for f in added:
+            try: os.remove(f)
+            except OSError: log_line('documenti: ' + traceback.format_exc()[-300:])
+        raise
+
+
+def doc_import(raw):
+    _doc_ready()
+    new = not DOC['dir']
+    folder = doc_dir()
+    try: return _doc_add(folder, raw)
+    except Exception:
+        if new:
+            DOC['dir'] = None
+            try: os.rmdir(folder)
+            except OSError: log_line('documenti: ' + traceback.format_exc()[-300:])
+        raise
 
 
 def export_pdf(files, progress=None):
