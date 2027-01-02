@@ -2880,7 +2880,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     <div class="mtop"><div class="ttl"><b id="lettersHeading">Letters</b><span id="lettersCount"></span></div><button id="lettersX" title="Close (Esc)" aria-label="Close">✕</button></div>
     <fieldset id="lettersFields" disabled>
       <div class="ltrTop">
-        <div class="ltrRow"><label data-tr for="lettersGroup">saved letters</label><select class="notr" id="lettersGroup"></select>
+        <div class="ltrRow"><label data-tr for="lettersGroup">saved letters</label><select id="lettersGroup"></select>
           <button id="lettersNew">new</button><button id="lettersDelete">delete…</button></div>
         <div class="ltrRow"><label data-tr for="lettersTitle">title</label><input id="lettersTitle" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="lettersHint"></div>
         <p id="lettersHint">The title names the folder and the numbered copies. The original photos stay in place.</p>
@@ -5553,7 +5553,8 @@ const LETTERS=(()=>{
   }
   function edit(group,selection=[]){
     current=group||{id:'',title:'',pages:[],missing:[]}; pages=group? [...group.pages] : [...new Set(selection.filter(front))];
-    el('Group').replaceChildren(new Option(SCN_I18N.t('new letter'),''),...groups.map(g=>new Option(g.title,g.id)));
+    const first=new Option('new letter',''); first.dataset.tr='';
+    el('Group').replaceChildren(first,...groups.map(g=>Object.assign(new Option(g.title,g.id),{className:'notr'})));
     el('Group').value=current.id; el('Title').value=current.title; el('Add').value=''; el('Pages').scrollTop=0;
     draw(); el('Title').focus(); if(current.id) recent=current.id;
   }
