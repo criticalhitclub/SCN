@@ -41,56 +41,97 @@ def out_scelta():
     try:
         with open(CARTELLA_CFG, encoding='utf-8') as fh:
             p = fh.read().strip()
-    except Exception:
+    except FileNotFoundError:
+        if os.path.lexists(CARTELLA_CFG): raise
         return None
-    return p if p and os.path.isabs(p) else None
+    if p and not os.path.isabs(p): raise ValueError('Not a full folder path.')
+    return p or None
 
 
 def out_da_cartella(p):
     return LY.choose(p, chosen=True)[0]                                                               # (5.03) non crea niente
 
 
-def _out_all_avvio():
-    p = out_scelta()
-    if p:
-        try:
-            o, prof = LY.choose(p, chosen=True); os.makedirs(o, exist_ok=True)                       # (5.03)
-            t = os.path.join(o, '.scn_prova'); open(t, 'w').close(); os.remove(t)
-            return o, prof
-        except Exception:
-            pass          # disco staccato o cartella non scrivibile: si torna a quella standard (il log lo dice)
-    return OUT_STANDARD, PROF_STANDARD
+def _prepara_archivio(p, crea=False):
+    """Una scelta gia' salvata deve esistere. Mai ricreare il percorso di un disco scollegato."""
+    import tempfile
+    o, prof = LY.choose(p, chosen=True) if p else (OUT_STANDARD, PROF_STANDARD)
+    if not os.path.isdir(o) and (crea or not p or os.path.normpath(p) == BASE):
+        os.mkdir(o)      # solo la radice dell'archivio, mai le cartelle superiori
+    with tempfile.NamedTemporaryFile(dir=o, prefix='.scn_prova_') as prova:
+        prova.write(b'SCN')
+    if prof == 'en': LY.ensure_en(o, app_version())
+    if OUT is None:
+        # Non cambiare profilo durante una normale scelta da SETTINGS, valida dal prossimo avvio.
+        LY.use(prof)
+        for k in ('tmp', 'cut', 'uncut', 'inbox', 'inbox_done', 'thumbs'):
+            d = LY.path(o, k)
+            if not os.path.isdir(d): os.mkdir(d)
+    return o, prof
 
 
-OUT, PROFILO = _out_all_avvio()                                                                      # (5.03)
-LY.use(PROFILO)                                                                                       # (5.03)
-if PROFILO == 'en':                                                                                  # (5.03) .scn nascosta + layout.json
-    os.makedirs(OUT, exist_ok=True); LY.ensure_en(OUT, app_version()); os.makedirs(LY.path(OUT, 'tmp'), exist_ok=True)
-OUT_SCELTA_AVVIO = out_scelta()      # quella letta all'avvio (per dire se non e' stato possibile usarla)
-DIR_PRONTE = LY.path(OUT, 'cut')                                                                      # (5.03) cartelle dal profilo
-DIR_GREZZE = LY.path(OUT, 'uncut')
-DIR_ANTE = LY.path(OUT, 'previews')
-DIR_FORME = LY.path(OUT, 'shapes')
-for d in (DIR_PRONTE, DIR_GREZZE): os.makedirs(d, exist_ok=True)
-STATE = LY.path(OUT, 'state')
-REGISTRO = LY.path(OUT, 'log')
-DIR_EXPORT = LY.path(OUT, 'export')        # copie nel formato scelto (TIFF, JPEG, JPEG XL), con il nome dal retro
-DIR_TMP = LY.path(OUT, 'tmp')                                                                         # (5.03) file di lavoro (legacy: la radice)
+def apri_archivio():
+    """Una volta sola, prima di leggere lo stato e avviare i lavori. In caso di errore si puo' riprovare."""
+    global OUT, PROFILO, FOLDER_FALLBACK_MSG, FILM_FOLDER_MSG
+    global DIR_PRONTE, DIR_GREZZE, DIR_ANTE, DIR_FORME, STATE, REGISTRO
+    global DIR_EXPORT, DIR_TMP, DIR_ARRIVO, DIR_ARRIVO_FATTE, DIR_PELLICOLA, DIR_PELL_GREZZE
+    global CATALOGO_PELL, DIR_MINI, DIR_DROP, REGISTRO_ATTESA, CATALOGO_RETRO, DIR_NOMI
+    global NOMI_FILE, META_CACHE, CATALOGO, DIR_MASTER, DIR_REST, DIR_ORIG
+    global DIR_PROVE, DIR_PRIMA, TIPI_FILE, TAGLI_FILE
+
+    if OUT is not None: return True
+    try:
+        o, prof = _prepara_archivio(out_scelta())
+    except (OSError, ValueError) as e:
+        log_line(f'archivio non disponibile: {e}')
+        return False
+
+    OUT, PROFILO = o, prof
+    DIR_PRONTE = LY.path(OUT, 'cut')
+    DIR_GREZZE = LY.path(OUT, 'uncut')
+    DIR_ANTE = LY.path(OUT, 'previews')
+    DIR_FORME = LY.path(OUT, 'shapes')
+    STATE = LY.path(OUT, 'state')
+    REGISTRO = LY.path(OUT, 'log')
+    DIR_EXPORT = LY.path(OUT, 'export')
+    DIR_TMP = LY.path(OUT, 'tmp')
+    DIR_ARRIVO = LY.path(OUT, 'inbox')
+    DIR_ARRIVO_FATTE = LY.path(OUT, 'inbox_done')
+    DIR_PELLICOLA = LY.path(OUT, 'cut_film')
+    DIR_PELL_GREZZE = LY.path(OUT, 'uncut_film')
+    CATALOGO_PELL = LY.path(OUT, 'film_rolls')
+    DIR_MINI = LY.path(OUT, 'thumbs')
+    DIR_DROP = LY.path(OUT, 'inbox_dropped')
+    REGISTRO_ATTESA = LY.path(OUT, 'log_pending')
+    CATALOGO_RETRO = LY.path(OUT, 'catalog_backs')
+    DIR_NOMI = LY.path(OUT, 'named')
+    NOMI_FILE = LY.path(OUT, 'names')
+    META_CACHE = LY.path(OUT, 'xmp_cache')
+    CATALOGO = LY.path(OUT, 'catalog')
+    DIR_MASTER = LY.path(OUT, 'master16')
+    DIR_REST = LY.path(OUT, 'restored_old')
+    DIR_ORIG = LY.path(OUT, 'unrestored')
+    DIR_PROVE = LY.path(OUT, 'cut_tests')
+    DIR_PRIMA = LY.path(OUT, 'before_recut')
+    TIPI_FILE = LY.path(OUT, 'cut_types')
+    TAGLI_FILE = LY.path(OUT, 'cut_settings')
+    FOLDER_FALLBACK_MSG = ('No driver answers for this scanner: FOLDER mode for this session. Scan with the scanner\'s own program and save in '
+                           f'{LY.display_path("inbox")}.')
+    FILM_FOLDER_MSG = f'FILM: scan it with the scanner\'s own program and save the file in {LY.display_path("inbox")}. SCN does the rest.'
+    log_line(f'archivio: {OUT} · nomi {PROFILO}')
+    threading.Thread(target=_orient_prior, daemon=True).start()
+    return True
+
+
+OUT = PROFILO = None       # nessun archivio finche' la verifica non riesce
 EXPORT_FORMATS = ('png', 'tiff', 'jpeg', 'jxl')
 EXPORT = {'formato': 'png'}
 LOG = os.path.join(HERE, 'log.txt')
 PREVIEW_DPI = 100
-DIR_ARRIVO = LY.path(OUT, 'inbox')          # modalita' cartella: qualsiasi scanner salva qui la scansione del vetro
-DIR_ARRIVO_FATTE = LY.path(OUT, 'inbox_done')
-DIR_PELLICOLA = LY.path(OUT, 'cut_film')     # TUTTI i fotogrammi convertiti in un'unica cartella: R0001_01.tif (+ .jpg)
-DIR_PELL_GREZZE = LY.path(OUT, 'uncut_film')   # passate grezze a 16 bit, anche loro in un'unica cartella
-CATALOGO_PELL = LY.path(OUT, 'film_rolls')   # dati di ogni rullino (tipo, dpi, ritagli...)
-DIR_MINI = LY.path(OUT, 'thumbs')
 FILM = {'supporto': 'stampe', 'tipo': 'auto'}
 def film_force():
     return {'35': FILM.get('formato_35') if FILM.get('formato_35') not in (None, 'auto') else None,
             '120': FILM.get('formato_120') if FILM.get('formato_120') not in (None, 'auto') else None}             # lo imposta il server dalle impostazioni
-for d in (DIR_ARRIVO, DIR_ARRIVO_FATTE): os.makedirs(d, exist_ok=True)
 RAW_EXT = ('.dng', '.cr2', '.cr3', '.nef', '.arw', '.orf', '.rw2', '.raf', '.pef', '.srw')   # (3.78) fotocamera (rawpy)
 IMG_EXT = ('.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.webp', '.gif') + RAW_EXT
 
@@ -314,7 +355,6 @@ def _split_pages(path, *, all_pages=False):
     return fatti[:-1] if all_pages else fatti[0]
 
 
-DIR_DROP = LY.path(OUT, 'inbox_dropped')   # (5.03) (4.24) i file trascinati nella colonna OUTPUT (non li vede la modalita' cartella)
 DROP_EXT = IMG_EXT + ('.pdf',)
 
 
@@ -457,7 +497,6 @@ def log_line(msg):
         pass                                             # log aperto/bloccato da un altro programma: mai fermare il lavoro
 
 
-REGISTRO_ATTESA = LY.path(OUT, 'log_pending')                                                  # (5.03)
 _REG_LOCK = threading.Lock()
 
 # (5.01) TESTI ITALIANI DEGLI ARCHIVI VECCHI: le note di registro.csv e i dettagli di _tipi.json scritti fino alla 5.0
@@ -2684,8 +2723,6 @@ class Worker(threading.Thread):
         threading.Thread(target=rebuild_catalog, daemon=True).start()
 
 
-CATALOGO_RETRO = LY.path(OUT, 'catalog_backs')   # (5.03)
-DIR_NOMI = LY.path(OUT, 'named')   # (5.03)
 FILE_LOCK = threading.RLock()        # una sola scrittura per volta sui PNG finiti (rotazione, abbinamento, lettura retro)
 
 
@@ -2723,7 +2760,7 @@ def _label(d):
 
 # (5.32) IL NOME SCRITTO A MANO sulla scheda di una foto o di un fotogramma ({"CS_0012": "Nonna al mare"}). Il file in 'cut' tiene
 # il suo numero, che serve ad abbinare fronte, retro, grezzo e originale; il nome va nelle copie di 'cut/named' (hard link) e di 'export'
-NOMI_FILE = LY.path(OUT, 'names'); _NOMI_LOCK = threading.Lock(); _NOMI_FATTI = {}
+_NOMI_LOCK = threading.Lock(); _NOMI_FATTI = {}
 NOMINABILE = re.compile(r'CS_\d{4,}|R\d{4}_\d{2,3}')
 
 
@@ -2946,7 +2983,6 @@ def refresh_front_xmp(back_path):
 
 META_V = 1
 _SYNC_LOCK = threading.Lock()
-META_CACHE = LY.path(OUT, 'xmp_cache')   # (5.03)
 
 
 def sync_metadata(is_busy=lambda: False):
@@ -3234,9 +3270,6 @@ def sync_exports(rows, is_busy=lambda: False):
         log_line(f'{LY.DIRS["export"]}: {n} copie {fmt.upper()} in {LY.display_path("export")}')   # (5.03)
         copie.SCRITTE({fmt: n}, LY.display_path('export'))        # (5.33) e lo dice anche la riga di stato
     return n
-
-
-CATALOGO = LY.path(OUT, 'catalog')   # (5.03)
 
 
 def _norm(x):
@@ -3697,10 +3730,6 @@ def front_backfill(is_busy=lambda: False, on_done=None, budget=None):
 # passando al 27B ripartiva tutto l'archivio e la scheda video restava occupata per ore senza che nessuno l'avesse
 # chiesto. Ora si contano ('vecchie') e si rifanno quando l'utente preme RE-READ nell'app ('rileggi').
 QUALITY = {'bit16': False, 'passate': 1, 'polvere': False, 'restauro': False, 'taglio': 'on', 'svg': False}   # (3.54) MODE > prints > qualita'; (5.03) svg = salva anche il contorno vettoriale
-DIR_MASTER = LY.path(OUT, 'master16')   # (5.03)        # TIFF a 16 bit per canale (con trasparenza), copia d'archivio
-DIR_REST = LY.path(OUT, 'restored_old')         # (3.54-3.59) copie restaurate a parte; dalla 3.60 la foto pulita va in pronte
-DIR_ORIG = LY.path(OUT, 'unrestored')          # (3.60) con DUST/RESTORE accesi: la foto com'era prima del restauro
-DIR_PROVE = LY.path(OUT, 'cut_tests')   # (3.64) prove di scontorno rifatte dalle grezze: l'archivio non si tocca
 
 
 def recut_test(name, dpi=None):
@@ -3742,9 +3771,7 @@ def recut_test(name, dpi=None):
 
 
 # ------------------------------------------------------------------ (3.72) RIFAI SCONTORNO · PDF
-DIR_PRIMA = LY.path(OUT, 'before_recut')   # (5.03)   # i file com'erano prima di rifare lo scontorno: non si cancella niente
 RECUT_LOCK = threading.Lock()
-TIPI_FILE = LY.path(OUT, 'cut_types')   # (5.03)        # (3.74) il tipo di ogni originale: quello riconosciuto e quello scelto a mano
 _TIPI_LOCK = threading.Lock()
 
 
@@ -3770,7 +3797,6 @@ def tipi_set(name, tp):
         except Exception: log_line('tipi: ' + traceback.format_exc()[-200:])
 
 
-TAGLI_FILE = LY.path(OUT, 'cut_settings')   # (5.03)      # (4.24) le regolazioni del laboratorio di scontorno, foto per foto
 _TAGLI_LOCK = threading.Lock()
 
 
@@ -6743,9 +6769,6 @@ def non_visto(aspetto=False):
 NOANSWER_MSG = ('The scanner is not responding. Turn it off, wait 5 seconds and turn it on again, then open SCANNER and press SEARCH AGAIN. '
                 'If it keeps happening, scan with the scanner\'s own program and use FOLDER.')      # (5.34) Mac e Linux, e su Windows quando il servizio non si e' potuto riavviare
 
-FOLDER_FALLBACK_MSG = ('No driver answers for this scanner: FOLDER mode for this session. Scan with the scanner\'s own program and save in '
-                       f'{LY.display_path("inbox")}.')
-FILM_FOLDER_MSG = f'FILM: scan it with the scanner\'s own program and save the file in {LY.display_path("inbox")}. SCN does the rest.'
 NOCOMM_MSG = ('The scanner is not responding after 3 attempts: turn it off and on, wait until the light stops '
               'blinking and press PREVIEW again.')
 # (5.31) dal primo report di un utente (V850 + stampante Epson): il vetro andava, il driver TWAIN della pellicola no
@@ -7193,10 +7216,6 @@ def _orient_prior():
         pass
 
 
-threading.Thread(target=_orient_prior, daemon=True).start()
-
-
-
 # (4.96) scelta della cartella dell'archivio con la finestra del sistema
 def pick_folder_native(iniziale=None, titolo='SCN: choose the folder for your archive'):
     """-> percorso scelto, '' se annullato, None se non c'e' una finestra di sistema da usare"""
@@ -7233,29 +7252,27 @@ def pick_folder_native(iniziale=None, titolo='SCN: choose the folder for your ar
 
 def set_out_folder(p):
     """salva la cartella scelta (None/'' = torna a quella standard) -> (ok, messaggio inglese, cartella che si usera')"""
+    if p:
+        p = os.path.expanduser(str(p).strip().strip('"'))
+        if not os.path.isabs(p): return False, 'Not a full folder path.', None
+        p = os.path.abspath(p)
+        o = out_da_cartella(p)
+        if o != OUT_STANDARD and os.path.normcase(o).startswith(os.path.normcase(HERE) + os.sep):
+            return False, 'Choose a folder outside the program folder.', None
+    try:
+        o, prof = _prepara_archivio(p, crea=True)
+        if p:
+            upath.scrivi(CARTELLA_CFG, p.encode('utf-8'))
+        else:
+            try: os.remove(CARTELLA_CFG)
+            except FileNotFoundError: pass
+    except (OSError, ValueError) as e:
+        return False, f'SCN cannot write in that folder: {e}', None
     if not p:
-        try:
-            if os.path.exists(CARTELLA_CFG): os.remove(CARTELLA_CFG)
-        except Exception:
-            with open(CARTELLA_CFG, 'w', encoding='utf-8') as fh: fh.write('')
         log_line('cartella archivio: di nuovo quella standard ' + OUT_STANDARD)
         return True, 'Archive folder: back to the standard one. Close SCN and open it again to use it.', OUT_STANDARD
-    p = os.path.abspath(os.path.expanduser(str(p).strip().strip('"')))
-    if not os.path.isabs(p): return False, 'Not a full folder path.', None
-    o, prof = LY.choose(p, chosen=True)                                                              # (5.03) archivio vecchio -> legacy, se no SCANS
-    if os.path.normcase(os.path.abspath(o)).startswith(os.path.normcase(os.path.abspath(HERE)) + os.sep):
-        return False, 'Choose a folder outside the program folder.', None
-    try:
-        os.makedirs(o, exist_ok=True)
-        t = os.path.join(o, '.scn_prova'); open(t, 'w').close(); os.remove(t)
-        if prof == 'en': LY.ensure_en(o, app_version())                                              # (5.03) mai in un archivio legacy
-    except Exception as e:
-        return False, f'SCN cannot write in that folder: {e}', None
-    with open(CARTELLA_CFG, 'w', encoding='utf-8') as fh: fh.write(p)
-    log_line(f'cartella archivio scelta: {p} (archivio in {o}, nomi {prof}, dal prossimo avvio)')    # (5.03)
+    log_line(f'cartella archivio scelta: {p} (archivio in {o}, nomi {prof}, dal prossimo avvio)')
     return True, 'Archive folder saved. Close SCN and open it again: from then on the photos are saved there.', o
 
 
-if OUT_SCELTA_AVVIO and OUT == OUT_STANDARD:
-    log_line(f'cartella archivio scelta non usabile ({OUT_SCELTA_AVVIO}): uso quella standard {OUT_STANDARD}')
-log_line(f'archivio: {OUT} · nomi {PROFILO}')                                                  # (5.03) profilo e radice, una volta
+apri_archivio()
