@@ -1,6 +1,7 @@
 """SCN - server locale + interfaccia nel browser (finestra app di Edge).
 Avvio: SCN.bat  (oppure: python server.py)"""
 import os, re, sys, json, time, threading, queue, traceback, datetime, socket, subprocess, webbrowser, csv
+from functools import lru_cache
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -1947,6 +1948,111 @@ class Servitore(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+# Il lock dei documenti serializza anche modifiche da due finestre. L'acquisizione
+# e l'esportazione tengono busy fino all'evento idle del worker.
+def doc_blocked(st, data):
+    if data.get('rev', st['rev']) != st['rev'] or data.get('pages', st['pages']) != st['pages']:
+        return 'stale'
+    if st['broken'] and data['action'] != 'new': return 'broken'
+    if st['resume'] and data['action'] not in ('resume', 'new'): return 'resume'
+
+
+def doc_command(h, data, upload=None):
+    action = data.get('action', 'state')
+    if h.busy: return {'ok': False, 'error': 'busy'}
+    st = core.doc_state()
+    if action == 'state': return dict(st, ok=True)
+    err = doc_blocked(st, data)
+    if err:
+        return dict(st, ok=False, error=err, msg='Check the current draft and try again.')
+    if 'rev' not in data and action not in ('pdf', 'undo'):
+        return dict(st, ok=False, error='stale')
+    if action == 'pdf':
+        if not st['pages']: return dict(st, ok=False, error='empty')
+        if any(p['missing'] for p in st['items']): return dict(st, ok=False, error='missing')
+        h.set_busy(True)
+        h.worker.jobs.put(('doc_pdf', dict(text=bool(data.get('text', True)))))
+        return dict(st, ok=True)
+    try:
+        if action == 'resume': core.doc_resume()
+        elif action == 'new': core.doc_new()
+        elif action == 'undo': core.doc_undo()
+        elif action == 'import' and upload is not None:
+            import docimport
+            core.doc_import(docimport.pages(upload, data['file']))
+        elif action in ('move', 'rotate', 'remove'):
+            i = data.get('i')
+            if type(i) is not int or not 0 <= i < st['pages']: raise ValueError()
+            if action == 'move':
+                to = data.get('to')
+                if type(to) is not int or not 0 <= to < st['pages']: raise ValueError()
+                core.doc_move(i, to)
+            elif action == 'rotate':
+                k = data.get('k')
+                if type(k) is not int or k not in (1, 3): raise ValueError()
+                core.doc_rotate(i, k)
+            else: core.doc_remove(i)
+        else: return dict(st, ok=False, error='action')
+    except Exception:
+        log_line('documenti: ' + traceback.format_exc()[-400:])
+        msg = 'The draft could not be updated. Check the files and try again.'
+        if action == 'undo': msg = 'The last page is still in the document. Check its file and try again.'
+        if action == 'import': msg = 'File not added. Choose an image, a TIFF or a scanned PDF.'
+        return dict(core.doc_state(), ok=False, error=action, msg=msg)
+    st = core.doc_state()
+    h.push('doc', pages=st['pages'], rev=st['rev'])
+    if 'rev' not in data: return {'ok': True, 'pages': st['pages']}
+    return dict(st, ok=True)
+
+
+# Le miniature restano valide spostando una pagina. Per una scansione ad alta risoluzione
+# la decodifica del PNG può costare molto più del JPEG restituito al browser.
+_doc_decoders = threading.BoundedSemaphore(2)
+
+
+@lru_cache(maxsize=48)
+def _doc_thumb(path, k, stamp):
+    return _doc_render(path, k, 'thumb')
+
+
+def doc_image(query):
+    """L'anteprima A4 usa le stesse dimensioni e gli stessi margini di pdfout."""
+    i = int(query['i'][0])
+    if i < 0: raise ValueError()
+    with _doc_lock:
+        path, k = core.doc_page(i)
+        if (core.DOC['rev'] != query['rev'][0] or os.path.basename(path) != query['file'][0]
+                or k != int(query['k'][0])): raise ValueError()
+    mode = query.get('mode', ['thumb'])[0]
+    with _doc_decoders:
+        if mode == 'thumb':
+            stat = os.stat(path)
+            return _doc_thumb(path, k, (stat.st_ino, stat.st_mtime_ns, stat.st_size))
+        return _doc_render(path, k, mode)
+
+
+def _doc_render(path, k, mode):
+    import io, pdfout
+    side = 256 if mode == 'thumb' else 1800
+    with Image.open(path) as im:
+        dpi = im.info.get('dpi', (300,))[0]
+        if not 30 <= dpi <= 20000: dpi = 300
+        w, h = im.size if not k % 2 else im.size[::-1]
+        im.thumbnail((side, side), Image.Resampling.LANCZOS)
+        img = im.convert('RGB')
+    if k: img = img.rotate(k * 90, expand=True)
+    if mode == 'pdf':
+        page, (x, y, w, h), _ = pdfout.layout(w, h, dpi)
+        scale = side / max(page)
+        sheet = Image.new('RGB', tuple(round(t * scale) for t in page), 'white')
+        sheet.paste(img.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.Resampling.LANCZOS),
+                    (round(x * scale), round(y * scale)))
+        img = sheet
+    buf = io.BytesIO()
+    img.save(buf, 'JPEG', quality=88)
+    return buf.getvalue()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -2055,6 +2161,10 @@ class Handler(BaseHTTPRequestHandler):
                 HUB.last_ping = time.time(); HUB.pinged = True
                 return self._send(200, {'app': 'SCN', 'version': VERSION, 'code': CODE, 'busy': HUB.busy, 'ready': HUB.ready, 'closing': _QUITTING[0],
                                         'layout': LY.public_info()}, cors=True)                                    # (5.03)
+            if p == '/api/doc_page':
+                try: img = doc_image(parse_qs(u.query))
+                except (KeyError, IndexError, ValueError, OSError): return self._send(404, b'', 'image/jpeg')
+                return self._send(200, img, 'image/jpeg')
             if p == '/preview.jpg':
                 if HUB.preview is None: return self._send(404, b'', 'image/jpeg')
                 return self._send(200, HUB.preview, 'image/jpeg', cache=False)
@@ -2170,7 +2280,7 @@ class Handler(BaseHTTPRequestHandler):
             except lut.NonLut as e: return self._send(200, {'ok': False, 'msg': str(e)})
             except Exception as e:
                 log_line('LUT: ' + traceback.format_exc()[-400:]); return self._send(200, {'ok': False, 'msg': 'This LUT could not be read.'})
-        if p == '/api/drop':
+        if p in ('/api/drop', '/api/doc_import'):
             # (4.24) un file trascinato nella colonna OUTPUT: arriva cosi' com'e' (corpo binario, nome nella query)
             try:
                 n = int(self.headers.get('Content-Length') or 0)
@@ -2184,6 +2294,11 @@ class Handler(BaseHTTPRequestHandler):
                 if len(buf) < n:                          # (5.33) arrivato a meta' (pagina ricaricata, rete caduta): non diventa una foto troncata
                     self.close_connection = True; log_line(f'trascinato {nm_}: arrivato a meta\' ({len(buf)} di {n} byte), non lo prendo')
                     return self._send(200, {'ok': False, 'error': 'The file did not arrive whole: try again.'})
+                if p == '/api/doc_import':
+                    rev = parse_qs(urlparse(self.path).query).get('rev', [''])[0]
+                    with _doc_lock:
+                        result = doc_command(HUB, dict(action='import', file=nm_, rev=rev), bytes(buf))
+                    return self._send(200, result)
                 files = core.save_drop(nm_, bytes(buf))
                 DROPS.extend(files)
                 log_line(f'trascinato {nm_}: {len(files)} da lavorare')
@@ -2912,13 +3027,16 @@ class Handler(BaseHTTPRequestHandler):
             elif p == '/api/feeder':
                 # (3.78) documenti dall'alimentatore (ADF), anche fronte/retro · (3.82) anche dal vetro, pagine pulite, PDF cercabile
                 if h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
+                st = core.doc_state()
+                err = doc_blocked(st, dict(data, action='scan'))
+                if err: return self._send(200, dict(st, ok=False, error=err))
                 src_ = 'glass' if data.get('source') == 'glass' else 'feeder'
                 be_ = (h.state.get('scanner') or {}).get('backend', core.driver_serie())
                 if src_ == 'feeder' and be_ not in FEEDER_BE + ('remoto', 'sane') + (('twain',) if os.name == 'nt' else ()):   # (5.31) anche eSCL di rete
                     h.set_status("The document feeder works with the WIA or the 64-bit TWAIN driver: choose one in SCANNER, or scan the pages FROM THE GLASS.", 'warn')
                     return self._send(200, {'ok': False, 'error': 'not wia'})
                 if src_ == 'glass' and be_ == 'cartella':
-                    h.set_status("Documents from the glass need a scanner: with FOLDER, scan the pages with your program and export them with PDF.", 'warn')
+                    h.set_status("Choose a scanner or add files to this document.", 'warn')
                     return self._send(200, {'ok': False, 'error': 'folder'})
                 dpi_ = max(75, min(600, h.print_max(), int(_num(data.get('dpi'), 300) or 300)))       # (5.33) quella che si vede: 100 (o un numero scritto) diventava 300 senza dirlo
                 mode_ = data.get('mode') if data.get('mode') in ('color', 'gray', 'bw') else ('color' if data.get('color', True) else 'gray')
@@ -2926,25 +3044,9 @@ class Handler(BaseHTTPRequestHandler):
                 opts_ = {k_: bool(o_[k_]) for k_ in core.DOC_OPTS if k_ in o_}
                 h.set_busy(True)
                 h.worker.jobs.put(('feeder', dict(dpi=dpi_, color=mode_ == 'color', duplex=bool(data.get('duplex')), max_pages=int(data.get('max') or 0),
-                                                  source=src_, mode=mode_, opts=opts_)))
+                                                  source=src_, mode=mode_, opts=opts_, review=True)))
             elif p == '/api/doc':
-                # (3.82) il documento aperto: quante pagine, fai il PDF, togli l'ultima, ricomincia
-                act = data.get('action')
-                if act in ('pdf', 'undo', 'new') and h.busy: return self._send(200, {'ok': False, 'error': 'busy'})
-                if act == 'pdf':
-                    if not core.DOC['pages']: return self._send(200, {'ok': False, 'error': 'empty', 'pages': 0})
-                    h.set_busy(True); h.worker.jobs.put(('doc_pdf', dict(text=bool(data.get('text', True)))))
-                elif act == 'undo':
-                    n = len(core.DOC['pages'])
-                    if data.get('pages', n) != n:
-                        return self._send(200, {'ok': False, 'pages': n, 'msg': 'The page count changed. Check the document and try again.'})
-                    try: core.doc_undo()
-                    except OSError:
-                        log_line('documenti, togli ultima: ' + traceback.format_exc()[-300:])
-                        return self._send(200, {'ok': False, 'pages': n, 'msg': 'The last page is still in the document. Check its file and try again.'})
-                elif act == 'new': core.doc_new()
-                if act in ('undo', 'new'): h.push('doc', pages=len(core.DOC['pages']), folder=core.DOC['dir'])
-                return self._send(200, {'ok': True, 'pages': len(core.DOC['pages'])})
+                return self._send(200, doc_command(h, data))
             elif p == '/api/anim':                              # (5.33) ANIMATION
                 import animazione
                 try: return self._send(200, dict(anim_fai(h, data), ok=True))
