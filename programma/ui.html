@@ -2140,6 +2140,39 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
 .fogb{border-top:1px solid var(--kf2,var(--ink));padding:12px 16px;display:grid;gap:10px}.fogb b{display:block;font:700 13px/1.4 var(--mono)}.fogb span[role=status]{display:block;min-height:31px;font:500 11px/1.4 var(--mono);color:var(--mute);overflow-wrap:anywhere}.fogb span.ko{color:var(--acc)}
 #anfoE{all:unset;box-sizing:border-box;height:58px;padding:0 16px;display:flex;align-items:center;background:var(--acc);color:#fff;font:800 26px/1 var(--mono);letter-spacing:-.025em;cursor:pointer}#anfoE:focus-visible{outline:2px solid var(--ink);outline-offset:2px}#anfoE:disabled{background:var(--paper2);color:var(--off);cursor:default}
 @media (max-height:760px){ #anfo .csec{padding-top:9px!important;padding-bottom:9px!important}#anfoE{height:50px} }
+/* DOCUMENTS: la pagina selezionata al posto del vetro, le miniature al posto di Output */
+#docStage,#docOut,body.docs .bedwrap,body.docs .tray,#docStage [hidden],#docOut [hidden]{display:none!important}
+body.docs main{grid-template-columns:minmax(0,1fr) 440px clamp(270px,24vw,480px)}
+body.docs #docStage,body.docs #docOut{display:flex!important;flex-direction:column;min-width:0;background:var(--paper)}
+body.docs #docOut{border-right:0}
+#docView{flex:1;min-height:0;display:grid;place-items:center;position:relative;overflow:hidden;background:color-mix(in srgb,var(--ink) 9%,var(--paper))}
+#docPic{position:absolute;max-width:calc(100% - 44px);max-height:calc(100% - 44px);object-fit:contain;box-shadow:0 2px 9px #0003}
+#docEmpty,#docMissing{display:grid;gap:12px;padding:24px;text-align:center;font:500 13px/1.5 var(--mono);color:var(--ink2)}
+#docEmpty b{font:800 clamp(16px,1.8vw,25px)/1.1 var(--cond);color:var(--ink);text-transform:uppercase}
+#docTools,#docNotice{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:10px;border-top:var(--line2)}
+#docTools button:not(#docRemove){font:600 19px/1 var(--cond);min-width:36px}
+#docTools button:disabled,#docStage button:disabled,#docOut button:disabled{opacity:.42;cursor:default}
+#docPDFView[aria-pressed=true],#docResume{background:var(--ink)!important;color:var(--paper)!important}
+#docNotice{border:0;border-bottom:var(--line2);font:600 12px/1.45 var(--mono);text-align:center;background:var(--paper2)}
+#docMessage{flex-basis:100%}
+#docOut.drag,#docStage.drag{outline:4px dashed var(--orange);outline-offset:-7px}
+#docList{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));align-content:start;gap:14px 12px;padding:16px;overflow:auto;min-height:0;flex:1}
+#docList:empty{margin:16px;border:2px dashed color-mix(in srgb,var(--ink) 28%,transparent)}
+#docList button{position:relative;display:grid;place-items:center;min-width:0;aspect-ratio:3/4;background:color-mix(in srgb,var(--ink) 8%,var(--paper));border:2px solid transparent;cursor:grab;padding:7px;isolation:isolate}
+#docList img{position:absolute;max-width:calc(100% - 16px);max-height:calc(100% - 16px);box-shadow:0 1px 5px #0003;pointer-events:none}
+#docList b{position:absolute;left:0;bottom:0;padding:4px 7px;font:700 12px/1 var(--mono);color:var(--paper);background:var(--ink);pointer-events:none}
+#docList button[aria-pressed=true]{border-color:var(--ink)}
+#docList button[aria-pressed=true] b,#docList button.over b{background:var(--orange);color:#111}
+#docList button.missing{color:var(--red);font:700 11px/1.3 var(--mono)}
+#docList button.over,#docStage button:focus-visible,#docOut button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+#docHint{padding:12px 16px;border-top:var(--line2);font:500 11px/1.45 var(--mono);color:var(--ink2)}
+@media(max-width:1380px){body.docs main{grid-template-columns:minmax(0,1fr) 410px 274px}}
+@media(max-aspect-ratio:1/1) and (min-height:1000px){
+  body.docs main{grid-template-rows:minmax(0,1fr) clamp(280px,26vh,410px)}
+  body.docs #docOut{grid-column:1/-1;border-top:var(--line2)}
+}
+#docStage .lbtn,#docOut .lbtn{margin:0;min-height:30px;font:700 11px/1.1 var(--mono);letter-spacing:.025em;padding:4px 9px;text-transform:uppercase}
+
 </style>
 <!-- (3.80) TEMA: l'aspetto si cambia in temi/<nome>.css (pochi valori: vedi temi/classico.css). Il tasto THEME li scorre. -->
 <link rel="stylesheet" id="temaCss">
@@ -2427,6 +2460,33 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
       </div>
     </section>
 
+    <section id="docStage" aria-label="Page preview">
+      <div class="trayhead hbar">
+        <span class="mhead" style="padding:0"><b>Preview</b></span>
+        <span id="docPos" class="t tm hmeta notr" aria-live="polite"></span>
+        <button id="docPDFView" class="lbtn" aria-pressed="false" title="Show the A4 page as it will appear in the PDF">PDF · A4</button>
+      </div>
+      <div id="docNotice" role="status" hidden>
+        <span id="docMessage"></span>
+        <button class="lbtn" id="docResume" title="Resume the unfinished document">resume draft</button>
+        <button class="lbtn" id="docDiscard" title="Start a new document and keep the files">start new</button>
+        <button class="lbtn" id="docCancel" title="Keep working on this document">cancel</button>
+        <button class="lbtn" id="docRefresh" title="Check the page files again">check again</button>
+      </div>
+      <div id="docView">
+        <img id="docPic" alt="" hidden>
+        <div id="docEmpty"><b>Start a document</b><span>Scan a page or drop files here.</span></div>
+        <div id="docMissing" hidden><span>Page unavailable</span><strong id="docMissingFile" class="notr"></strong></div>
+      </div>
+      <div id="docTools">
+        <button class="lbtn" id="docLeft" aria-label="Rotate left" title="Rotate left">↶</button>
+        <button class="lbtn" id="docRight" aria-label="Rotate right" title="Rotate right">↷</button>
+        <button class="lbtn" id="docBefore" aria-label="Move page earlier" title="Move page earlier">←</button>
+        <button class="lbtn" id="docAfter" aria-label="Move page later" title="Move page later">→</button>
+        <button class="lbtn" id="docRemove" title="Remove this page and keep the original file">remove page</button>
+      </div>
+    </section>
+
     <section class="anstage" id="anStage" aria-label="Animation">
       <div class="mhead hbar"><div class="anname"><b class="notr" id="anName" tabindex="0" title="Click to rename this animation"></b><input class="notr" id="anNameI" maxlength="60" spellcheck="false" aria-label="Name of the animation" hidden></div><span class="t tm hmeta" id="anMeta"></span>
         <div class="ans" id="anFoB"><button aria-haspopup="dialog" title="BLANK SHEETS: makes a PDF to print, with the printed marks (+) that SCN looks for. Draw one frame in each space, scan the sheet, and every frame comes out in its place">blank sheets</button></div><div class="ans" id="anVista" role="group" aria-label="What the stage shows"><button data-v="vetro" title="GLASS: the last picture of the glass. Here you choose which part of it becomes the frame, and how many frames are on the sheet">glass</button><button data-v="anim" title="ANIMATION: the frames, one after the other">animation</button></div><div class="htools">
@@ -2483,7 +2543,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
         <div id="docPanel" class="frows">
           <div class="fr"><span class="fl">source</span><div class="fgrp"><div class="fseg" id="docSrc">
             <button class="on" data-s="glass" title="One page at a time on the glass: scan a page, put the next one, scan again. When the document is complete press MAKE PDF.">glass</button>
-            <button data-s="feeder" title="All the pages loaded in the document feeder (ADF) of a multifunction scanner. The PDF is made as soon as the pages are in.">feeder</button></div>
+            <button data-s="feeder" title="Add all sheets from the feeder, then review the pages before making the PDF.">feeder</button></div>
             <button class="dtog" id="feedDuplex" title="ON: both sides of every sheet (duplex feeders)"><i class="bx"></i>both sides</button></div></div>
           <div class="fr"><span class="fl">colour</span><div class="fseg" id="docMode">
             <button class="on" data-m="color" title="Colour pages">colour</button><button data-m="gray" title="Grey pages: smaller files">grey</button><button data-m="bw" title="Pure black and white, like a photocopy: smallest files, sharpest text">b/w</button></div></div>
@@ -2578,6 +2638,17 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
         </div>
       </div>
 
+    </section>
+
+    <section id="docOut" aria-label="Document pages">
+      <div class="trayhead hbar">
+        <span class="mhead" style="padding:0"><b>Pages</b></span>
+        <span id="docCount" class="t tm hmeta"></span>
+        <button class="lbtn" id="docAdd" title="Add images, TIFFs or scanned PDFs to this document">add files</button>
+        <input id="docFiles" type="file" multiple hidden accept=".jpg,.jpeg,.png,.tif,.tiff,.bmp,.gif,.webp,.pdf">
+      </div>
+      <div id="docList" role="group" aria-label="Document pages"></div>
+      <div id="docHint" role="status">Images, multi-page TIFFs and scanned PDFs</div>
     </section>
 
     <section class="anout" id="anOut" aria-label="Animations">
@@ -3245,7 +3316,7 @@ document.addEventListener('click', async e=>{
   if(r.ok){ $('#cndCod').value=''; condMsg('Paired. Choose it in the list above to use it.'); loadDevs(false) }
 });
 /* (5.33) mai sopra il tasto rosso: sta al centro della colonna di sinistra (o della vista di EXPORT), non della finestra */
-function toastDove(el){ const x=$('#anx').classList.contains('on')? $('#anxV') : modalOpen()? null : jobMode==='anim'? $('#anView') : document.querySelector('main>.bedwrap'), r=x&&x.getBoundingClientRect(); el.style.left=r&&r.width? r.left+r.width/2+'px' : ''; el.style.maxWidth=r&&r.width? Math.max(200,r.width-24)+'px' : ''; el.style.bottom=r&&r.width&&x.id==='anView'? innerHeight-r.bottom+12+'px' : '' }
+function toastDove(el){ const x=$('#anx').classList.contains('on')? $('#anxV') : modalOpen()? null : jobMode==='anim'? $('#anView') : jobMode==='docs'? $('#docView') : document.querySelector('main>.bedwrap'), r=x&&x.getBoundingClientRect(); el.style.left=r&&r.width? r.left+r.width/2+'px' : ''; el.style.maxWidth=r&&r.width? Math.max(200,r.width-24)+'px' : ''; el.style.bottom=r&&r.width&&(x.id==='anView'||x.id==='docView')? innerHeight-r.bottom+12+'px' : '' }
 function toast(t,ms){ const el=$('#toast'); toastDove(el); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),ms||2600) }
 function connect(){
   const es = new EventSource('/events'+(SOLO? '?pannello='+SOLO+'&t='+PAN.tok : ''));
@@ -3267,7 +3338,7 @@ function handle(m){
       if(m.device){ S.device=m.device; paintDevice() }
       if(!SOLO && m.first_run && !$('#devm').classList.contains('on')) openDevs('first');
       if(m.preview&&!SOLO) loadPreview(m.preview);
-      S.msgDi=[m.status,m.status_kind]; if(jobMode==='anim') anMsg(); else setMsg(m.status, m.status_kind); paintSettings(); paintBoxes(); paintBusy(); paintResults(); if(m.backs!=null) S.backs=m.backs; setCounter(m.counter,false); if(SOLO) panInizio();
+      S.msgDi=[m.status,m.status_kind]; if(jobMode==='anim') anMsg(); else setMsg(m.status, m.status_kind); paintSettings(); paintBoxes(); paintBusy(); paintResults(); if(m.backs!=null) S.backs=m.backs; setCounter(m.counter,false); if(SOLO) panInizio(); else if(jobMode==='docs') docEvent();
       break;
     case 'agg': S.agg=m.agg; paintAgg(); break;                             // (5.32) installazione da sola
     case 'condiviso': S.cond=m.cond; paintCond(); break;                    // (5.32) una postazione si e' appena abbinata
@@ -3276,7 +3347,7 @@ function handle(m){
     case 'frac': S.frac=m; paintProgress(); paintFrac(); break;
     case 'scanner_stuck': S.stuck=!!m.on; paintLeds(); break;
     case 'speed': S.settings.film_speed=m.tab; if(isFilm()) setDpi(curDpi()); break;
-    case 'busy': if(m.on && !S.busy) pickAuto=false; S.busy = m.on; S.t0 = m.t0; if('reviewed' in m) S.reviewed = m.reviewed; if(!m.on){ S.stopping = 0 } paintBusy(); break;
+    case 'busy': if(m.on && !S.busy) pickAuto=false; S.busy = m.on; S.t0 = m.t0; if('reviewed' in m) S.reviewed = m.reviewed; if(!m.on){ S.stopping = 0; docEvent() } paintBusy(); break;
     case 'progress': S.progress=[m.i,m.n]; paintProgress(); break;
     case 'preview':
       if(!m.reanalyzed){ HIST.u=[]; HIST.r=[] }
@@ -3307,7 +3378,7 @@ function handle(m){
     case 'health': S.health=m.state; S.scanner=m.scanner; paintLeds(); break;
     case 'stopping': S.stopping=m.level; paintBusy(); break;
     case 'ding': flash(m.ok); break;
-    case 'doc': docPages=m.pages||0; docPaint(); break;
+    case 'doc': docEvent(m); break;
     case 'anim': case 'anim_nuovi': case 'anim_arriva': case 'anim_export': case 'anim_align': case 'anim_nome': case 'anim_via': case 'anim_formati': case 'anim_vetro': case 'anim_visto': anEvento(m); break;   // (5.33)
     case 'volti': pplProgress(m); break;
     case 'device': S.device=m.device; paintDevice(); paintBusy(); if(AN.dentro) anPaint(); break;
@@ -3331,7 +3402,10 @@ function handle(m){
 /* display */
 /* (5.34) un messaggio piu' lungo del suo posto si legge tutto fermandosi sopra col mouse */
 addEventListener('mouseover',e=>{ const x=e.target.closest&&e.target.closest('#vMsg,#trayN'); if(x) x.title= x.scrollHeight>x.clientHeight+3||x.scrollWidth>x.clientWidth+1? x.textContent : '' },true);
-function setMsg(t, kind='ok'){ const el=$('#vMsg'); el.textContent=t||''; el.className='vmsg'+(kind&&kind!=='ok'?' '+kind:'') }
+function setMsg(t, kind='ok'){
+  if(jobMode==='docs'&&t==='Ready. Place your photos on the glass and press SCAN ALL.')
+    t=draft?.resume?'You have an unfinished document. Resume it or start a new one.':docPages?'Documents: review the pages, then press MAKE PDF.':'Scan a page or drop files here.';
+  const el=$('#vMsg'); el.textContent=t||''; el.className='vmsg'+(kind&&kind!=='ok'?' '+kind:'') }
 function pad(n){ return String(n).padStart(2,'0') }
 setInterval(()=>{ if(S.busy && S.t0){ const s=Math.max(0,Math.floor(Date.now()/1000-S.t0)); $('#vTimer').textContent=pad(Math.floor(s/60))+':'+pad(s%60) } }, 500);
 function paintProgress(){
@@ -3377,7 +3451,7 @@ function paintLeds(){
   st.className = !S.online? 'off' : S.busy? '' : 'idle';
 }
 /* (3.83) FOTO o DOCUMENTI: lo stato sta qui in alto perche' paintBusy gira gia' all'avvio */
-let jobMode='photo', docSrc='glass', docMode='color', docPages=0, feedDpi=300;
+let jobMode='photo', docSrc='glass', docMode='color', docPages=0, docPending=false, feedDpi=300;
 try{ const v=+localStorage.getItem('scn_docdpi'); if(v>=75 && v<=600) feedDpi=v }catch(e){}
 /* (5.25) la riga sopra SCAN ALL / PREVIEW ONLY non va mai a capo: se non ci sta (lingue lunghe, finestra stretta) si rimpicciolisce fino a 8.5px */
 function fitSubs(){ requestAnimationFrame(()=>{ for(const id of ['kScanSub','kPrevSub']){ const e=document.getElementById(id); if(!e) continue;
@@ -3397,10 +3471,10 @@ function paintBusy(){
   $('#kPrevLbl').textContent = jobMode==='docs'? 'MAKE PDF' : 'PREVIEW ONLY';
   $('#kPrevSub').textContent = jobMode==='docs'? docPages+(docPages===1?' page':' pages')+' in this document' : 'look at the glass';
   if(jobMode==='anim') anTasti(b);
-  else if(jobMode==='docs'){ $('#kPrev').disabled = b || !docPages;
+  else if(jobMode==='docs'){ docButtons(b);
     // (5.0) il tasto dice sempre SCAN ALL: cosa fara' (pagine, fotogrammi, retri, cartella) sta nella riga sotto
     $('#kScanLbl').textContent = 'SCAN ALL';
-    $('#kScanSub').textContent = docSrc==='feeder'? 'feeder → pdf' : docPages? 'next page → pdf' : 'page on the glass → pdf' }
+    $('#kScanSub').textContent = docSrc==='feeder'? 'feeder → draft' : docPages? 'add the next page' : 'scan the first page' }
   else if(isFilm() && !b && S.reviewed && on && S.film){ $('#kScanLbl').textContent='SCAN ALL'; $('#kScanSub').textContent= on===1? `1 frame · ${curDpi()} dpi` : `${on} frames · ${curDpi()} dpi` }
   else if(isFilm()){ $('#kScanLbl').textContent='SCAN ALL'; $('#kScanSub').textContent= S.settings.controlla? 'lid light → you check' : `preview → frames → ${curDpi()} dpi` }
   else if(!b && S.reviewed && on){ $('#kScanLbl').textContent='SCAN ALL'; $('#kScanSub').textContent= on===1? (retro?'1 back · checked box':'1 photo · checked box') : `${on} ${retro?'backs':'photos'} · checked boxes` }
@@ -5241,7 +5315,6 @@ function openTool(m){
 function closeTool(){ $('#tool').classList.remove('on') }
 /* (3.82) DOCUMENTS: dal vetro o dall'alimentatore, pagine pulite, PDF cercabile · (3.83) dentro la colonna dei comandi */
 const docPaint=()=>{ $('#docN').textContent = docPages+(docPages===1?' page':' pages');
-  ['#docUndo','#docNew'].forEach(q=>$(q).disabled = !docPages);
   $('#feedDuplex').style.display = docSrc==='feeder'? '' : 'none'; paintBusy() };
 function setJob(j){ jobMode = j==='docs'||j==='anim'? j : 'photo';
   $('#modMode').classList.toggle('docs', jobMode==='docs'); document.body.classList.toggle('docs', jobMode==='docs');
@@ -5251,21 +5324,200 @@ function setJob(j){ jobMode = j==='docs'||j==='anim'? j : 'photo';
   $('#emptyA').textContent = jobMode==='docs'? 'place a page on the glass' : 'place your photos on the glass';
   $('#emptyB').textContent = 'press SCAN ALL';
   stepsKey=''; try{ buildSteps(); setDpi(curDpi()); paintFilmCtl() }catch(e){}
-  if(jobMode==='docs') docAct('state'); if(jobMode==='anim') anEntra(); else { anEsce(); fitBed() } docPaint() }
+  if(jobMode==='docs') docEvent();
+  if(jobMode==='anim') anEntra(); else { anEsce(); fitBed(); if(S.msgDi) setMsg(...S.msgDi) }
+  docPaint() }
 document.querySelectorAll('#jobSw [data-j]').forEach(b=>b.onclick=()=>{ if(S.busy) return toast('BUSY: WAIT FOR THE CURRENT JOB'); clunk(); setJob(b.dataset.j) });
 function runDocs(){ const opts={}; document.querySelectorAll('#docOpts [data-o]').forEach(b=>opts[b.dataset.o]=b.classList.contains('on'));
-  return post('/api/feeder', {dpi:curDpi(), source:docSrc, mode:docMode, color:docMode==='color', opts,
-                              duplex:docSrc==='feeder' && $('#feedDuplex').classList.contains('on')}) }
+  if(docLocked()||docPending) return;
+  return jpost('/api/feeder', {rev:draft.rev,dpi:curDpi(), source:docSrc, mode:docMode, color:docMode==='color', opts,
+                              duplex:docSrc==='feeder' && $('#feedDuplex').classList.contains('on')}).then(r=>{
+    if(!r) toast('NO ANSWER FROM THE APP'); else if(!r.ok) docEvent()
+  }) }
 const group=(sel,attr,set)=>document.querySelectorAll(sel+' ['+attr+']').forEach(b=>b.onclick=()=>{ click(1500,.02); set(b.getAttribute(attr));
   document.querySelectorAll(sel+' ['+attr+']').forEach(x=>x.classList.toggle('on', x===b)); docPaint() });
 group('#docSrc','data-s',v=>{ docSrc=v; try{ localStorage.setItem('scn_docsrc',v) }catch(e){} }); group('#docMode','data-m',v=>docMode=v);
 try{ if(localStorage.getItem('scn_docsrc')==='feeder') document.querySelector('#docSrc [data-s=feeder]').click() }catch(e){}   /* (5.33) glass o feeder: quello dell'ultima volta */
 document.querySelectorAll('#docOpts [data-o]').forEach(b=>b.onclick=()=>{ click(1500,.02); b.classList.toggle('on') });
 $('#feedDuplex').onclick=()=>{ click(1500,.02); $('#feedDuplex').classList.toggle('on') };
-const docAct=a=>fetch('/api/doc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a, text:!!document.querySelector('#docOpts [data-o="text"].on')})})
-  .then(r=>r.json()).then(r=>{ if(r&&typeof r.pages==='number'){ docPages=r.pages; docPaint() } return r }).catch(()=>null);
-$('#docUndo').onclick=()=>{ click(1500,.02); docAct('undo') };
-$('#docNew').onclick=()=>{ click(1500,.02); docAct('new') };
+// Una revisione identifica ordine, nomi e rotazioni. Gli indici del drag valgono solo per quella revisione.
+let draft=null, docIndex=0, docA4=false, docConfirm=false, docDrag=null, docRefresh=false;
+const docLocked=()=>!draft||draft.resume||draft.broken||docConfirm;
+function docButtons(busy){
+  const wait=busy||docPending, lock=wait||docLocked(), item=draft?.items[docIndex];
+  $('#docNew').disabled=wait||docConfirm||!(docPages||draft?.broken);
+  $('#docUndo').disabled=lock||!docPages;
+  $('#kPrev').disabled=lock||!docPages||draft.items.some(p=>p.missing);
+  $('#kScan').disabled=$('#docAdd').disabled=lock;
+  $('#docLeft').disabled=$('#docRight').disabled=lock||!item||item.missing;
+  $('#docRemove').disabled=lock||!item;
+  $('#docBefore').disabled=lock||docIndex===0;
+  $('#docAfter').disabled=lock||docIndex>=docPages-1;
+  $('#docPDFView').disabled=!item||item.missing;
+  for(const btn of document.querySelectorAll('#docNotice button')) btn.disabled=wait
+}
+function docNotice(){
+  const resume=draft?.resume, broken=draft?.broken, missing=draft?.items.some(p=>p.missing);
+  $('#docNotice').hidden=!!draft&&!resume&&!broken&&!missing&&!docConfirm;
+  $('#docResume').hidden=docConfirm||!resume||broken;
+  $('#docDiscard').hidden=!(docConfirm||resume||broken);
+  $('#docCancel').hidden=!docConfirm;
+  $('#docRefresh').hidden=!!draft&&(!missing||docConfirm||resume||broken);
+  $('#docMessage').textContent=docConfirm? 'Start a new document? The files stay in the document folder.' :
+    broken? 'This draft cannot be read. The page files are still in the document folder.' :
+    resume? 'You have an unfinished document. Resume it or start a new one.' :
+    missing? 'Restore the missing files or remove those pages before making the PDF.' :
+    !draft? 'The draft is unavailable. Try again.' : ''
+}
+function docUrl(i,mode){
+  const p=draft.items[i];
+  return '/api/doc_page?'+new URLSearchParams({i,file:p.name,k:p.k,mode,rev:draft.rev})
+}
+function docSelect(i,focus=false){
+  docIndex=Math.max(0,Math.min(i,docPages-1));
+  const item=draft?.items[docIndex], pic=$('#docPic'), list=$('#docList');
+  $('#docEmpty').hidden=!!item||!!draft?.broken;
+  $('#docMissing').hidden=!item?.missing;
+  $('#docMissingFile').textContent=item?.missing?item.name:'';
+  $('#docPos').textContent=item?(docIndex+1)+' / '+docPages:'';
+  $('#docPDFView').setAttribute('aria-pressed',String(docA4));
+  pic.hidden=!item||item.missing;
+  if(pic.hidden) pic.removeAttribute('src');
+  else {
+    const url=docUrl(docIndex,docA4?'pdf':'page');
+    if(pic.getAttribute('src')!==url) pic.src=url
+  }
+  const old=list.querySelector('[aria-pressed=true]'), current=list.children[docIndex];
+  if(old) old.setAttribute('aria-pressed','false');
+  if(current){
+    current.setAttribute('aria-pressed','true');
+    current.scrollIntoView({block:'nearest'});
+    if(focus) current.focus({preventScroll:true})
+  }
+  docPaint()
+}
+function docApply(r,select,focus){
+  const prev=draft?.items[docIndex]?.name, count=docPages;
+  if(!Array.isArray(r?.items)) return;
+  const changed=!draft||draft.rev!==r.rev||r.items.some((p,i)=>p.missing!==draft.items[i]?.missing);
+  draft=r; docPages=r.pages;
+  if(changed){
+    docConfirm=false;
+    const frag=document.createDocumentFragment();
+    r.items.forEach((p,i)=>{
+      const b=document.createElement('button'), n=document.createElement('b');
+      b.dataset.i=i; b.draggable=true; b.title=p.name; b.setAttribute('aria-pressed','false');
+      if(p.missing){ b.className='missing'; const t=document.createElement('span'); t.dataset.tr=''; t.textContent='Page unavailable'; b.appendChild(t) }
+      else { const img=new Image(); img.alt=''; img.loading='lazy'; img.draggable=false; img.src=docUrl(i,'thumb'); b.appendChild(img) }
+      n.textContent=i+1; b.appendChild(n); frag.appendChild(b)
+    });
+    $('#docList').replaceChildren(frag)
+  }
+  $('#docCount').textContent=docPages+(docPages===1?' page':' pages');
+  $('#docHint').textContent=docPages?'Drag pages to change their order. Changes are saved automatically.':'Images, multi-page TIFFs and scanned PDFs';
+  const keep=r.items.findIndex(p=>p.name===prev);
+  if(select===undefined&&count&&r.pages>count&&!r.resume) select=r.pages-1;
+  docNotice(); docSelect(select??(keep<0?docIndex:keep),focus);
+  if(jobMode==='docs'&&S.msgDi?.[0]==='Ready. Place your photos on the glass and press SCAN ALL.') setMsg(...S.msgDi)
+}
+function docEvent(m){
+  if(jobMode!=='docs'||(m?.rev&&m.rev===draft?.rev)) return;
+  if(docPending||S.busy){ docRefresh=true; return }
+  docRefresh=false; docAct('state')
+}
+function docFinish(){
+  docPending=false; docPaint();
+  if(docRefresh&&!S.busy){ docRefresh=false; docEvent() }
+}
+async function docAct(action,extra={},focus=false){
+  if(docPending||S.busy) return;
+  docPending=true; paintBusy();
+  try{
+    const r=await jpost('/api/doc',{action,rev:draft?.rev,pages:docPages,text:!!$('#docOpts [data-o="text"].on'),...extra});
+    if(action==='new') docConfirm=false;
+    if(r?.ok&&(!r.pages||action==='new')) docA4=false;
+    docApply(r,r?.ok?extra.to:undefined,focus);
+    if(!r){ toast('NO ANSWER FROM THE APP'); if(action!=='state') docRefresh=true; else if(!draft) docNotice() }
+    else if(r.msg) toast(r.msg,5000);
+    else if(r.error==='busy') toast('BUSY: WAIT FOR THE CURRENT JOB');
+    return r
+  }finally{ docFinish() }
+}
+async function docFiles(files){
+  if(docLocked()||docPending||S.busy||!files.length) return;
+  docPending=true; paintBusy(); const failed=[];
+  try{
+    for(const f of files){
+      $('#docHint').textContent='SENDING '+f.name.toUpperCase()+'…';
+      let r;
+      try{
+        const q=new URLSearchParams({name:f.name,rev:draft.rev});
+        r=await (await fetch('/api/doc_import?'+q,{method:'POST',body:f})).json()
+      }catch(_){}
+      if(!r?.ok) failed.push(f.name);
+      docApply(r,r?.ok?r.pages-1:undefined);
+      if(!r||['stale','busy','resume','broken'].includes(r.error)){
+        docRefresh=true; toast(r?'Check the current draft and try again.':'NO ANSWER FROM THE APP'); return
+      }
+    }
+    if(failed.length) toast(SCN_I18N.t('File not added. Choose an image, a TIFF or a scanned PDF.')+' '+failed.join(', '),7000)
+  }finally{ docFinish() }
+}
+$('#docFiles').onchange=e=>{ const files=[...e.target.files]; e.target.value=''; docFiles(files) };
+$('#docAdd').onclick=()=>$('#docFiles').click();
+$('#docUndo').onclick=()=>docAct('undo');
+$('#docResume').onclick=()=>docAct('resume');
+$('#docRefresh').onclick=()=>{ $('#docPic').removeAttribute('src'); docAct('state') };
+$('#docNew').onclick=()=>{ docConfirm=true; docNotice(); paintBusy(); $('#docCancel').focus() };
+$('#docCancel').onclick=()=>{ docConfirm=false; docNotice(); paintBusy(); $('#docNew').focus() };
+$('#docDiscard').onclick=()=>docConfirm?docAct('new'):$('#docNew').click();
+$('#docLeft').onclick=()=>docAct('rotate',{i:docIndex,k:1});
+$('#docRight').onclick=()=>docAct('rotate',{i:docIndex,k:3});
+$('#docBefore').onclick=()=>docAct('move',{i:docIndex,to:docIndex-1});
+$('#docAfter').onclick=()=>docAct('move',{i:docIndex,to:docIndex+1});
+$('#docRemove').onclick=()=>docAct('remove',{i:docIndex});
+$('#docPDFView').onclick=()=>{ docA4=!docA4; docSelect(docIndex) };
+$('#docPic').onerror=()=>{
+  if(!$('#docPic').hasAttribute('src')) return;
+  $('#docPic').hidden=true; $('#docMissing').hidden=false;
+  if(docLocked()) return;
+  $('#docMessage').textContent='The page could not be displayed. Check the file and try again.';
+  $('#docNotice').hidden=$('#docRefresh').hidden=false
+};
+const docTarget=e=>e.target.closest('button[data-i]');
+$('#docList').onclick=e=>{ const b=docTarget(e); if(b&&!docPending) docSelect(+b.dataset.i) };
+$('#docList').onkeydown=e=>{
+  const b=docTarget(e); if(!b||docPending) return;
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key]; if(!delta) return;
+  e.preventDefault(); e.stopPropagation();
+  const i=+b.dataset.i, to=i+delta; if(to<0||to>=docPages) return;
+  if(e.altKey){ if(!docLocked()) docAct('move',{i,to},true) } else docSelect(to,true)
+};
+$('#docList').ondragstart=e=>{
+  const b=docTarget(e);
+  if(!b||docLocked()||docPending||S.busy) return e.preventDefault();
+  docDrag={i:+b.dataset.i,rev:draft.rev};
+  e.dataTransfer.setData('text/plain',String(docDrag.i)); e.dataTransfer.effectAllowed='move'
+};
+$('#docList').ondragover=e=>{
+  const b=docTarget(e); if(!docDrag||!b) return;
+  e.preventDefault(); e.dataTransfer.dropEffect='move'; b.classList.add('over')
+};
+$('#docList').ondragleave=e=>docTarget(e)?.classList.remove('over');
+$('#docList').ondragend=()=>{ docDrag=null; $('#docList .over')?.classList.remove('over') };
+$('#docList').ondrop=e=>{
+  const b=docTarget(e); if(!b||!docDrag) return;
+  e.preventDefault(); const {i,rev}=docDrag, to=+b.dataset.i;
+  $('#docList').ondragend(); if(rev===draft.rev&&i!==to) docAct('move',{i,to},true)
+};
+for(const box of [$('#docStage'),$('#docOut')]){
+  box.addEventListener('dragover',e=>{ if(![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault(); e.dataTransfer.dropEffect=docLocked()||docPending||S.busy?'none':'copy'; box.classList.add('drag') });
+  box.addEventListener('dragleave',e=>{ if(!box.contains(e.relatedTarget)) box.classList.remove('drag') });
+  box.addEventListener('drop',e=>{ box.classList.remove('drag'); if(!e.dataTransfer.files.length) return;
+    e.preventDefault(); docFiles([...e.dataTransfer.files]) })
+}
+
 async function runTool(){
   if(S.busy) return toast('BUSY: WAIT FOR THE CURRENT JOB');
   const v=$('#toolIn').value.trim(), backs=$('#toolBacks').classList.contains('on');

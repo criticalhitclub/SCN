@@ -246,7 +246,13 @@ The ANIMATION tab turns the scanner into an animation stand (`animazione.py`, `a
 
 ### Documents and PDF
 
-The DOCUMENTS tab treats written pages as pages, not photographs (`documenti.py`, `pdfout.py`):
+Use **Documents** to assemble a PDF from scans and existing files. SCN saves one unfinished document per archive. When you reopen Documents, choose **resume draft** or **start new**. Starting over keeps the page files in the document folder.
+
+1. Scan on the glass or with the feeder. You can also use **add files** or drop images, multi-page TIFFs and scanned PDFs onto the preview or page list. PDF import expects one scanned image per page in file order. It does not render text or vector graphics.
+2. Select a thumbnail to inspect a page. Drag thumbnails to reorder them, or use the arrow buttons below the preview. With a thumbnail focused, use the arrow keys to select and **Alt + arrow** to move. Rotate or remove the selected page as needed. Rotation leaves the original intact. Removed pages go into a subfolder of the document folder.
+3. Use **PDF · A4** to check size and margins. Restore any missing files and click **check again**, or remove those entries. Select **searchable** for local text recognition, then **MAKE PDF**. Text recognition can correct orientation unless you set it manually. An interrupted or failed export keeps the draft for another attempt.
+
+Scanning and PDF options
 
 - from the glass or from the **feeder** (WIA and 64-bit TWAIN on Windows, SANE on Linux and macOS, network scanners over eSCL / WSD; single- or double-sided);
 - **deskew** from the text lines, up to 35 degrees, **blank page** detection (the empty back of a one-sided sheet), **clean paper** (yellowed background, shadows and folds go white, ink stays — colour, grey or black and white), **punch-hole removal** along the margins, small slips (receipts, tickets) cropped to their content;
