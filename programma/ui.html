@@ -317,6 +317,9 @@ svg.ov{position:absolute;inset:0;width:100%;height:100%}
   background-image:linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px);background-size:24px 24px}
 .trayhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:var(--line);background:var(--alu);white-space:nowrap}
 .cards{flex:1;overflow:auto;padding:18px 18px 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,150px),1fr));gap:26px 20px;align-content:start}
+.arcWindow{grid-column:1/-1;position:relative;min-width:0;grid-template-columns:inherit;column-gap:inherit;overflow-anchor:none}
+.arcRow{position:absolute;left:0;right:0;display:grid;grid-template-columns:inherit;column-gap:inherit}
+.arcRow .card{content-visibility:visible}
 .cards::-webkit-scrollbar{width:10px}.cards::-webkit-scrollbar-thumb{background:var(--ink)}.cards::-webkit-scrollbar-track{background:var(--alu)}
 .card{display:flex;flex-direction:column;align-items:stretch;animation:drop .35s steps(5) both;
   content-visibility:auto;contain-intrinsic-size:auto 160px auto calc(var(--cw,150px) + 76px);overflow-clip-margin:6px}   /* (5.33) con centinaia di foto si disegnano solo le schede che si vedono */
@@ -4966,7 +4969,7 @@ function addCard(r, anim, gia){ if(SOLO) return;
   // verificare (segnati in rosso). In fondo, sotto l'archivio, solo i retro rimasti da abbinare dalle sessioni di prima.
   if(r.vecchio){ el.classList.add('pend'); c.appendChild(el) } else c.prepend(el);
   const ses=[...c.querySelectorAll('.card:not(.arc)')]; for(let i=60;i<ses.length;i++) ses[i].remove();
-  chkSep(); if(anim) click(700,.05,.12);
+  chkSep(); if(anim){ click(700,.05,.12); if(arcStop&&S.arc.list.some(x=>x.name===r.name)) paintArc() }
 }
 // (4.76) i retro ancora da abbinare: l'ultimo blocco della colonna, sotto l'archivio, con la loro intestazione rossa
 function chkSep(){ const c=$('#cards'); c.querySelectorAll('.chksep').forEach(x=>x.remove());
@@ -4997,14 +5000,95 @@ async function loadArc(){ const q=++_arcSeq; let r=null;
   if(!r||q!==_arcSeq) return; S.arc.list=r.items||[]; S.arc.total=r.total||0; S.arc.photos=r.photos; S.arc.backs=r.backs; if(r.photos!=null){ S.counter=r.photos; S.backs=r.backs; trayCount() } paintArc() }
 function arcAllPaint(){ const b=$('#arcAll'); if(!b) return; b.textContent=S.arc.all?'last 10':'show all'; b.title=S.arc.all?'Back to the last 10':'Every finished photo in the archive'; b.classList.toggle('on', !!S.arc.all) }
 $('#arcAll').onclick=()=>{ click(1500,.02); S.arc.all=!S.arc.all; arcAllPaint(); loadArc() };
-function paintArc(){ arcAllPaint(); const c=$('#cards'), gia=cardGia(), su=c.scrollTop; c.querySelectorAll('.arc').forEach(x=>x.remove());
+// SHOW ALL: l'elenco completo resta in S.arc, nella pagina solo le righe vicine alla vista.
+// La griglia esterna continua a disporre sessione, separatori e retro da verificare.
+let arcStop=null;
+function arcWindow(c,items,gia,su){
+  const area=document.createElement('div'), mounted=new Map();
+  area.className='arc arcWindow'; c.appendChild(area);
+  let cols=0, width=0, size=0, gap=0, frame=0, offsets=[], heights=[], estimate=0;
+  function index(y){
+    let a=0, b=heights.length-1;
+    while(a<b){ const m=Math.ceil((a+b)/2); if(offsets[m]<=y) a=m; else b=m-1 }
+    return a
+  }
+  function layout(){
+    let y=0;
+    for(let i=0;i<heights.length;i++){
+      offsets[i]=y; y+=(heights[i]||estimate)+gap;
+      const row=mounted.get(i); if(row) row.style.top=offsets[i]+'px'
+    }
+    area.style.height=(y-gap)+'px'
+  }
+  const top=()=>c.getBoundingClientRect().top+c.clientTop-area.getBoundingClientRect().top;
+  function schedule(){ if(!frame) frame=requestAnimationFrame(draw) }
+  const watch=new ResizeObserver(schedule);
+  function draw(){
+    frame=0; if(!area.clientWidth||!c.clientHeight) return;
+    const style=getComputedStyle(c), n=style.gridTemplateColumns.split(' ').length;
+    const cw=parseFloat(style.getPropertyValue('--cw'))||150;
+    const bottom=c.scrollTop>0 && c.scrollTop+c.clientHeight>=c.scrollHeight-1;
+    if(cols!==n||size!==cw||width!==area.clientWidth){
+      const y=top(), anchor=cols&&y>0?index(y)*cols:0;
+      for(const row of mounted.values()){ watch.unobserve(row); row.remove() }
+      mounted.clear(); cols=n; width=area.clientWidth; size=cw; gap=parseFloat(style.rowGap)||0;
+      heights=new Array(Math.ceil(items.length/cols)); estimate=cw+76; layout();
+      if(su!=null){ c.scrollTop=su; su=null }
+      else if(bottom) c.scrollTop=c.scrollHeight;
+      else if(anchor) c.scrollTop+=offsets[Math.floor(anchor/cols)]-y;
+    }
+    const y=top(), start=Math.max(0,index(y)-2), end=Math.min(heights.length,index(y+c.clientHeight)+3);
+    for(const [i,row] of mounted){
+      if((i<start||i>=end)&&!row.contains(document.activeElement)){
+        watch.unobserve(row); row.remove(); mounted.delete(i)
+      }
+    }
+    // Mantieni l'ordine del tabulatore senza staccare il controllo attivo.
+    for(let i=start;i<end;i++){
+      if(mounted.has(i)) continue;
+      const row=document.createElement('div'); row.className='arcRow'; row.style.top=offsets[i]+'px';
+      for(const r of items.slice(i*cols,(i+1)*cols)) row.appendChild(arcCard(r,gia));
+      const next=[...area.children].find(el=>el._row>i); row._row=i;
+      area.insertBefore(row,next||null); mounted.set(i,row); watch.observe(row)
+    }
+    gia=null;
+    let changed=false;
+    for(const [i,row] of mounted){
+      const h=row.getBoundingClientRect().height;
+      if(h&&h!==heights[i]){
+        if(h!==(heights[i]||estimate)) changed=true;
+        heights[i]=h;
+        if(!row.querySelector('.note,.pickbtn')&&estimate!==h){ estimate=h; changed=true }
+      }
+    }
+    if(changed){
+      const k=index(y), before=offsets[k];
+      layout(); if(bottom) c.scrollTop=c.scrollHeight; else if(y>=0) c.scrollTop+=offsets[k]-before;
+      schedule()
+    }
+  }
+  watch.observe(c); watch.observe(area);
+  c.addEventListener('scroll',schedule); c.addEventListener('focusin',schedule);
+  arcStop=()=>{ watch.disconnect(); cancelAnimationFrame(frame);
+    c.removeEventListener('scroll',schedule); c.removeEventListener('focusin',schedule); arcStop=null };
+  draw()
+}
+function arcCard(r,gia){
+  const el=cardUsa(r,gia); el.classList.add('arc'); el.style.animation='none';
+  if(ROTQ[r.name]) rotPaint(r.name,el.querySelector('.ph img'),false);
+  return el
+}
+function paintArc(){ arcAllPaint(); if(arcStop) arcStop();
+  const c=$('#cards'), gia=cardGia(), su=c.scrollTop; c.querySelectorAll(':scope > .arc').forEach(x=>x.remove());
   const names=new Set(S.results.map(r=>r.name)), items=S.arc.list.filter(r=>!names.has(r.name)); if(!items.length){ if(!c.querySelector('.card,.trayempty')) c.innerHTML='<div class="trayempty">finished photos<br>land here<small>or drop scans, photos and PDFs here</small></div>'; return }
   const e=c.querySelector('.trayempty'); if(e) e.remove();
   // (5.10) SHOW ALL / LAST 10 sta nella testata (resta su mentre l'elenco scorre); nell'elenco solo una scritta leggera
   // dove finisce la sessione e comincia l'archivio, e solo se sopra ci sono foto di questa sessione
   if([...c.querySelectorAll('.card:not(.arc)')].some(x=>x.offsetParent)){ const sep=document.createElement('div'); sep.className='arcsep arc';
     sep.innerHTML=`<span>archive</span> · <span>${S.arc.all? 'all' : 'last '+items.length}</span>`; c.appendChild(sep) }
-  const fr=document.createDocumentFragment(); items.forEach(r=>{ const el=cardUsa(r,gia); el.classList.add('arc'); el.style.animation='none'; fr.appendChild(el) }); c.appendChild(fr); chkSep(); selPaint(); if(c.scrollTop!==su) c.scrollTop=su }
+  if(items.length>60) arcWindow(c,items,gia,su);
+  else { const fr=document.createDocumentFragment(); items.forEach(r=>fr.appendChild(arcCard(r,gia))); c.appendChild(fr) }
+  chkSep(); selPaint(); if(c.scrollTop!==su) c.scrollTop=su }
 
 /* scelta manuale del fronte per i retro incerti */
 const jpost=(u,d)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(r=>r.json()).catch(()=>null);
@@ -5344,7 +5428,14 @@ paintSnd();
 let IP=null, IPQ=0; const SEL=new Set();
 const chiama=u=>b=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>null), ipApi=chiama('/api/iptc'), ritApi=chiama('/api/ritocco');
 const ipEl=()=>[...document.querySelectorAll('#ipForm [data-f]')], ipTesto=(f,v)=>Array.isArray(v)? v.join(f==='creator'||f==='organisations'? '; ' : ', ') : v||'', ordina=P=>Object.keys(P||{}).sort((a,b)=>a.localeCompare(b));
-const ipNomi=()=>[...new Set([...document.querySelectorAll('.card')].map(c=>nomeId(c.dataset.n)).filter(Boolean))], ipU=t=>t.toLocaleLowerCase();
+// Anche le righe fuori schermo fanno parte di una selezione con Maiusc o di "tutte".
+function ipNomi(){
+  const names=sel=>[...document.querySelectorAll('#cards '+sel)].map(c=>c.dataset.n);
+  const session=new Set(S.results.map(r=>r.name));
+  const archive=S.arc.list.map(r=>r.name).filter(n=>!session.has(n));
+  return [...new Set([...names('.card:not(.arc,.pend)'),...archive,...names('.card.pend')].map(nomeId).filter(Boolean))]
+}
+const ipU=t=>t.toLocaleLowerCase();
 for(const e of ipEl()) e.dataset.ph=e.getAttribute('placeholder')||'';
 function ipMsg(t,ko,undo){ const m=$('#ipMsg'); m.textContent=t||''; m.style.color=ko?'var(--red)':''; $('#ipUndo').hidden=!undo }
 /* le etichette adesso: quelle che c'erano, piu' le nuove, meno le tolte. n = in quante foto */
@@ -5469,7 +5560,7 @@ for(const [t,f] of [['click',document],['scroll',$('#cards')],['wheel',$('#cards
 let SELU='';
 function selPaint(){ document.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',SEL.has(nomeId(c.dataset.n)))); $('#cards').classList.toggle('sel',!!SEL.size); $('#selBar').hidden=!SEL.size; const e=$('#selN'); e.textContent=SCN_I18N.t(`${SEL.size} selected`); if(e.scrollWidth>e.clientWidth) e.textContent=SEL.size }      // (5.34) colonna stretta: il numero, non "2…"
 function selVia(){ SEL.clear(); SELU=''; selPaint() }
-function selTocca(n,shift){ const id=nomeId(n); if(!id) return; const F=ipNomi(), a=F.indexOf(SELU), b=F.indexOf(id); if(shift&&a>=0) F.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>SEL.add(x)); else if(SEL.has(id)) SEL.delete(id); else SEL.add(id); SELU=id; selPaint() }
+function selTocca(n,shift){ const id=nomeId(n); if(!id) return; const F=shift?ipNomi():[], a=F.indexOf(SELU), b=F.indexOf(id); if(a>=0&&b>=0) F.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>SEL.add(x)); else if(SEL.has(id)) SEL.delete(id); else SEL.add(id); SELU=id; selPaint() }
 $('#cards').addEventListener('click',e=>{ const c=e.target.closest('.card'), q=e.target.closest('.csel'); if(!c||!(q||e.target.closest('.ph')&&(e.ctrlKey||e.metaKey||e.shiftKey))) return; e.stopPropagation(); e.preventDefault(); click(1500,.02); selTocca(c.dataset.n,e.shiftKey) },true);
 $('#selVia').onclick=selVia; $('#selAnim').onclick=()=>anDaFoto([...SEL]); $('#selTutte').onclick=()=>{ ipNomi().forEach(n=>SEL.add(n)); selPaint() };
 /* (5.32) FOLDER: clic = apre; il triangolino = menu; dentro, nomi / sottocartelle / formati / automazioni */
@@ -7068,7 +7159,7 @@ async function anTrascinati(fs){ const ok=[...fs].filter(f=>/\.(png|jpe?g|tiff?|
   for(let i=0;i<ok.length;i++){ AN.arr={i:i+1,n:ok.length}; if(AN.dentro) anPaint();
     try{ const j=await (await fetch('/api/anim_drop?'+new URLSearchParams(Object.assign({nome,name:ok[i].name,lotto},dopo!=null? {dopo} : {})),{method:'POST',body:ok[i]})).json(); if(j.ok&&j.k.length){ dopo=j.k[j.k.length-1]; n+=j.k.length } else { bad++; toast(SCN_I18N.t(String(j.msg||ok[i].name)).toUpperCase()) } }catch(e){ bad++ } }
   AN.arr=null; if(AN.st&&AN.st.nome===nome){ await anRicarica(nome); if(dopo!=null&&anI(dopo)>=0&&!AN.play) anScegli(dopo) } if(n) toast((n===1? '1 FRAME ADDED' : `${n} FRAMES ADDED`)+(bad? ` · ${bad} SKIPPED` : '')) }
-async function anDaFoto(N){ const F=ipNomi(), da=[...new Set(N.map(nomeId).filter(Boolean))].sort((a,b)=>F.indexOf(a)-F.indexOf(b)); if(!da.length) return; if(S.busy) return toast('BUSY: WAIT FOR THE CURRENT JOB'); clunk(); AN.arr={i:0,n:da.length}; if(!await anFa('nuova',{nome:'',da})){ AN.arr=null; return } selVia(); setJob('anim') }
+async function anDaFoto(N){ const pos=new Map(ipNomi().map((n,i)=>[n,i])), da=[...new Set(N.map(nomeId).filter(Boolean))].sort((a,b)=>(pos.get(a)??-1)-(pos.get(b)??-1)); if(!da.length) return; if(S.busy) return toast('BUSY: WAIT FOR THE CURRENT JOB'); clunk(); AN.arr={i:0,n:da.length}; if(!await anFa('nuova',{nome:'',da})){ AN.arr=null; return } selVia(); setJob('anim') }
 { let giu=0; const ok=e=>jobMode==='anim'&&!modalOpen()&&e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files'), fine=()=>{ giu=0; document.body.classList.remove('andrag') };
   document.addEventListener('dragenter',e=>{ if(ok(e)){ e.preventDefault(); giu++; document.body.classList.add('andrag') } }); document.addEventListener('dragover',e=>{ if(ok(e)){ e.preventDefault(); e.dataTransfer.dropEffect='copy' } });
   document.addEventListener('dragleave',e=>{ if(ok(e)&&--giu<=0) fine() }); document.addEventListener('drop',e=>{ if(!ok(e)) return; e.preventDefault(); fine(); if(AN.arr) return toast('WAIT FOR THE OTHER FRAMES'); anTrascinati(e.dataTransfer.files) }) }
