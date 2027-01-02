@@ -2167,7 +2167,10 @@ body.docs #docOut{border-right:0}
 #docList button.over,#docStage button:focus-visible,#docOut button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 #docHint{padding:12px 16px;border-top:var(--line2);font:500 11px/1.45 var(--mono);color:var(--ink2)}
 @media(max-width:1380px){body.docs main{grid-template-columns:minmax(0,1fr) 410px 274px}}
-@media(max-aspect-ratio:1/1) and (min-height:1000px){body.docs #docOut{grid-column:1/-1;border-top:var(--line2)}}
+@media(max-aspect-ratio:1/1) and (min-height:1000px){
+  body.docs main{grid-template-rows:minmax(0,1fr) clamp(280px,26vh,410px)}
+  body.docs #docOut{grid-column:1/-1;border-top:var(--line2)}
+}
 #docStage .lbtn,#docOut .lbtn{margin:0;min-height:30px;font:700 11px/1.1 var(--mono);letter-spacing:.025em;padding:4px 9px;text-transform:uppercase}
 
 </style>
