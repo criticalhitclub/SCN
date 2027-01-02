@@ -294,10 +294,11 @@ def _split_pages(path, *, all_pages=False):
                         if _tiff_preview(im, i, sizes, reduced): continue
                     big.append(i)
                 if not big or big == [0]: return None
+                cifre = max(2, len(str(n)))
                 for i in big:
                     im.seek(i); dpi = im.info.get('dpi'); fr = im.copy()
                     if fr.mode not in ('RGB', 'L', 'I;16', 'I;16B', 'I;16L', 'RGBA'): fr = fr.convert('RGB')
-                    out = _posto_libero(os.path.join(folder, f'{os.path.splitext(nome)[0]}_pag{i + 1:02d}.tif')); fatti.append(out)
+                    out = _posto_libero(os.path.join(folder, f'{os.path.splitext(nome)[0]}_pag{i + 1:0{cifre}d}.tif')); fatti.append(out)
                     fr.save(out, format='TIFF', **({'dpi': dpi} if dpi else {}))
             os.makedirs(DIR_ARRIVO_FATTE, exist_ok=True)
             via = _posto_libero(os.path.join(DIR_ARRIVO_FATTE, nome)); fatti.append(via)
@@ -436,10 +437,19 @@ def save_drop(name, data):
     return outs
 
 
+def _drop_order(path):
+    # Older _split_pages output used two digits even for long documents.
+    # Keep the source name intact and account for _posto_libero's _2, _3, ...
+    name = os.path.basename(path)
+    m = re.fullmatch(r'(_drop_\d{8}_\d{6}_\d{3}_.+_pag)(\d{2,})(?:_(\d+))?\.tif', name)
+    if m: return (m[1], int(m[2]), int(m[3] or 1), name)
+    return (name, 0, 0, name)
+
+
 def pending_drops():
     try: fs = [os.path.join(DIR_DROP, f) for f in os.listdir(DIR_DROP) if f.lower().endswith(IMG_EXT)]
     except OSError: return []
-    return sorted(fs, key=lambda f: os.path.basename(f))
+    return sorted(fs, key=_drop_order)
 
 
 def pending_arrivals():
