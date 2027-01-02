@@ -2165,6 +2165,10 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
       const t = d[k];
       if (k.indexOf('{}') >= 0){
         const lit = k.replace(/\{\}/g, '').replace(/[^A-Za-z]/g, '');
+        if (k === '{} of {}'){                           // solo contatori, mai nomi o testi dell'utente
+          L.pat.push({re:/^(\d+(?:[.,]\d+)?(?: [KMG]B)?) of (\d+(?:[.,]\d+)?(?: [KMG]B)?)$/, t, len:k.length});
+          continue;
+        }
         if (lit.length < 4) continue;                      // troppo generica: prenderebbe testi dell'utente
         const raw = k.split('{}'), parts = raw.map(esc);
         let src = '^' + parts[0];
@@ -2190,7 +2194,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
       const v = g[idx] === undefined ? '' : g[idx];
       if (a !== undefined) return (v.trim() === '1') ? a : b;
       const tv = L.ex.get(v.trim());
-      return tv !== undefined ? v.replace(v.trim(), tv) : v;
+      return tv !== undefined ? v.replace(v.trim(), () => tv) : v;
     });
   }
   function tr(s){
@@ -2220,7 +2224,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     }
     if (r === undefined && s.indexOf('\n') >= 0){               // messaggi su piu' righe: riga per riga
       const lines = s.split('\n'); let any = false;
-      const o = lines.map(x => { const c = x.trim(); const y = c ? tr(c) : null; if (y != null){ any = true; return x.replace(c, y) } return x });
+      const o = lines.map(x => { const c = x.trim(); const y = c ? tr(c) : null; if (y != null){ any = true; return x.replace(c, () => y) } return x });
       if (any) r = o.join('\n');
     }
     if (r === undefined){ r = null; if (L.miss.size < 3000) L.miss.add(s) }
@@ -2229,7 +2233,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     return r;
   }
   L.tr = tr;
-  L.t = s => { const c = (s == null ? '' : String(s)); const k = c.trim(); const y = tr(k); return y == null ? c : c.replace(k, y) };
+  L.t = s => { const c = (s == null ? '' : String(s)); const k = c.trim(); const y = tr(k); return y == null ? c : c.replace(k, () => y) };
   const SKIP = {SCRIPT:1, STYLE:1, TEXTAREA:1, NOSCRIPT:1, CODE:1};
   const ATTRS = ['title', 'placeholder', 'aria-label'];
   function skipEl(el){
@@ -2252,23 +2256,29 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     if (!L.loaded) return;                                     // dizionario non ancora arrivato: ci pensa il giro completo dopo
     const v = n.nodeValue; if (!v) return;
     const core = v.trim(); if (!core) return;
-    if (n.__tr !== undefined && core === n.__tr) return;          // l'ho scritto io
-    if (n.__en === undefined || core !== n.__en) n.__en = core;  // testo nuovo (inglese)
+    if (v === n.__tr) return;                                  // l'ho scritto io, spazi compresi
     if (n.parentElement && (skipEl(n.parentElement) || isCmd(n.parentElement))) return;
-    const y = tr(n.__en);
-    const out = y == null ? n.__en : y;
-    n.__tr = out;
-    if (core !== out) n.nodeValue = v.replace(core, out);
+    const y = tr(core);
+    n.__en = v;
+    n.__tr = y == null ? v : v.replace(core, () => y);
+    if (v !== n.__tr) n.nodeValue = n.__tr;
   }
+  // Un suggerimento puo' essere gia' tradotto, o spostato in data-tip passando col mouse.
+  // Quando lo si copia o si cambia lingua si riparte sempre dal testo originale.
+  L.sourceAttr = (el,a) => {
+    const v=el.getAttribute(a), old=el.__ta?.[a];
+    if (v===null && a==='title') return el.dataset.tip || '';
+    return old && v===old.tr ? old.en : v || '';
+  };
   function doAttr(el, a){
-    if (!L.loaded) return;
+    if (!L.loaded || (a==='title' && el.hasAttribute('data-user-title'))) return;
     const v = el.getAttribute(a); if (!v) return;
     const st = el.__ta || (el.__ta = {});
     const o = st[a];
     if (o && v === o.tr) return;
     const en = v;
     const y = tr(en.trim());
-    const out = y == null ? en : en.replace(en.trim(), y);
+    const out = y == null ? en : en.replace(en.trim(), () => y);
     st[a] = {en, tr: out};
     if (out !== v) el.setAttribute(a, out);
   }
@@ -2276,7 +2286,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     if (!root) return;
     if (root.nodeType === 3){ doText(root); return }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
-    if (root.nodeType === 1){ if (SKIP[root.tagName]) return; for (const a of ATTRS) if (root.hasAttribute(a)) doAttr(root, a) }
+    if (root.nodeType === 1){ if (SKIP[root.tagName] && root.tagName !== 'TEXTAREA') return; for (const a of ATTRS) if (root.hasAttribute(a)) doAttr(root, a) }
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {acceptNode(n){
       if (n.nodeType === 1 && SKIP[n.tagName]){
         if (n.tagName === 'TEXTAREA') for (const a of ATTRS) if (n.hasAttribute(a)) doAttr(n, a);   // (5.05) il suggerimento dentro il riquadro si traduce
@@ -2291,7 +2301,11 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
   function restoreAll(){             // torna all'inglese (o ritraduce da capo dopo il cambio lingua)
     const tw = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     let n; while ((n = tw.nextNode())){
-      if (n.nodeType === 3){ if (n.__en !== undefined && n.__tr !== undefined){ const c = n.nodeValue.trim(); if (c === n.__tr) n.nodeValue = n.nodeValue.replace(c, n.__en); n.__tr = undefined } }
+      if (n.nodeType === 3){
+        if (n.__tr === undefined) continue;
+        if (n.nodeValue === n.__tr && n.nodeValue !== n.__en) n.nodeValue = n.__en;
+        n.__tr = n.__en = undefined;
+      }
       else if (n.__ta){ for (const a in n.__ta){ const o = n.__ta[a]; if (n.getAttribute(a) === o.tr) n.setAttribute(a, o.en) } n.__ta = undefined }
     }
   }
@@ -2317,16 +2331,19 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     C.strokeText = function(t, ...r){ return s2.call(this, L.t(t), ...r) };
     C.measureText = function(t){ return mt.call(this, L.t(t)) };
   }catch(e){}
+  let request=0;
   async function load(code){
-    if (code === 'en'){ setDict({}); return true }
-    try{ const r = await fetch('/lingue/' + code + '.json', {cache:'no-store'}); if (!r.ok) return false; setDict(await r.json()); return true }
-    catch(e){ return false }
+    if (code === 'en') return {};
+    try{ const r = await fetch('/lingue/' + code + '.json', {cache:'no-store'}); if (r.ok) return await r.json() }
+    catch(e){}
+    return null;
   }
   L.set = async function(code){
     if (!LANGS[code]) return;
-    restoreAll(); L.loaded = false;
-    const ok = await load(code);
-    L.lang = ok ? code : 'en';
+    const seq=++request, dict=await load(code);
+    if(seq!==request) return;     // nel frattempo e' stata scelta un'altra lingua
+    restoreAll(); setDict(dict || {});
+    L.lang = dict ? code : 'en';
     try{ localStorage.setItem('scn_lang', L.lang) }catch(e){}
     fetch('/api/lingua', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({lingua:L.lang})}).catch(()=>{});
     document.documentElement.lang = L.lang;
@@ -2338,8 +2355,11 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     const show = () => { de.style.visibility = '' };
     const to = setTimeout(show, 2500);
     observe();
-    load(L.lang).then(ok => {
-      if (!ok) L.lang = 'en'; else { document.documentElement.lang = L.lang; walk(document.documentElement) }
+    load(L.lang).then(dict => {
+      if (!request){
+        setDict(dict || {});
+        if (!dict) L.lang = 'en'; else { document.documentElement.lang = L.lang; walk(document.documentElement) }
+      }
       L.ready = true; clearTimeout(to);
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { walk(document.documentElement); show() }, {once:true}); else show();
     });
@@ -2533,7 +2553,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
             </div></div>
           </div>
           <div class="fr" id="preRow"><span class="fl" title="PRESET: a look you saved in the edit window (levels, restore, dust, light, colour, curves), given to every photo you scan while it is on">preset</span><div class="fgrp"><div class="sw row" id="swPre" title="ON: every photo you scan from now on gets the preset on the right. OFF: photos come out as always. It goes back to OFF when you close SCN. The original is always kept."><div class="opt" data-v="1"><i></i>on</div><div class="opt act" data-v="0"><i></i>off</div></div>
-            <button class="tog" id="bPre" aria-haspopup="true" title="Choose the preset for the next scans"><span id="bPreN">choose a preset</span></button></div></div>
+            <button class="tog" id="bPre" aria-haspopup="true" title="Choose the preset for the next scans"><span id="bPreN" data-tr>choose a preset</span></button></div></div>
         </div>
         <div class="rstrip" id="rstrip"></div>
         <div class="rbank" id="rbank"></div>
@@ -2626,7 +2646,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
       <!-- (5.32) un pannello solo: in alto i livelli con l'istogramma, poi quello che SCN fa da solo, le regolazioni a mano, le correzioni -->
       <div class="csec xp" data-sec="xlut" id="xpLut"><div class="csh"><b title="Click: fold / unfold">film look</b><button class="ctg off creset" id="xpLutR" title="No film look on this photo">reset</button></div>
         <div class="cbody">
-        <div class="oseg"><button id="xpLutB" aria-expanded="false" title="The colours of 66 films, shown on this photo, and your own LUTs"><span id="xpLutN">choose a film</span></button><button id="xpLutL" title="A LUT from Photoshop, Lightroom, Resolve or the web: .cube, .3dl, HaldCLUT (.png, .tif), or a .zip with many of them. It stays in SCN for every photo">load a LUT</button></div>
+        <div class="oseg"><button id="xpLutB" aria-expanded="false" title="The colours of 66 films, shown on this photo, and your own LUTs"><span id="xpLutN" data-tr>choose a film</span></button><button id="xpLutL" title="A LUT from Photoshop, Lightroom, Resolve or the web: .cube, .3dl, HaldCLUT (.png, .tif), or a .zip with many of them. It stays in SCN for every photo">load a LUT</button></div>
         <input type="file" id="xpLutF" multiple hidden accept=".cube,.3dl,.png,.tif,.tiff,.zip">
         <div class="creg" id="xpLutQ" hidden><div class="rg rx" data-x="xlut" title="How strong the film look is: 100% = full"></div></div>
         <div class="lutg" id="xpLutG" hidden></div>
@@ -3096,7 +3116,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<div class="tip" id="tip"></div>
+<div class="tip notr" id="tip"></div>
 <div class="loupe" id="loupe"><canvas id="loupeC"></canvas><span class="lz" id="loupeZ">3×</span></div>
 <svg width="0" height="0" style="position:absolute"><filter id="ftemp" color-interpolation-filters="sRGB"><feColorMatrix id="ftempM" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></svg>
 
@@ -3145,7 +3165,7 @@ function pathScan(root){
     return n.nodeType===1 && (n.tagName==='SCRIPT'||n.tagName==='STYLE')? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }});
   const has=v=>v && /\{[@#]\w+\}/.test(v); let n;
   while((n=tw.nextNode())){
-    if(n.nodeType===3){ const v=n.__en!==undefined? n.nodeValue.replace(n.nodeValue.trim(), n.__en) : n.nodeValue; if(has(v)) PT.push({n, tpl:v}) }
+    if(n.nodeType===3){ const v=n.__en ?? n.nodeValue; if(has(v)) PT.push({n, tpl:v}) }
     else for(const a of ['title','placeholder','aria-label']){ const v=n.__ta&&n.__ta[a]? n.__ta[a].en : n.getAttribute(a); if(has(v)) PT.push({n, a, tpl:v}) }
   }
 }
@@ -3392,6 +3412,7 @@ function paintBusy(){
   $('#kScan').disabled=b; $('#kPrev').disabled=b; $('#kStop').disabled=!b;
   $('#kRescan').disabled = b || jobMode==='docs' || !S.boxes.some(x=>x.on) || !S.boxes.some(x=>x.state==='done');   // (4.57) solo dopo una scansione
   $('#kStop').classList.toggle('armed', b && S.stopping===1);
+  $('#stopLbl').toggleAttribute('data-tr',b&&S.stopping===2);
   $('#stopLbl').innerHTML = !b? 'STOP' : S.stopping===1? 'STOP<br>NOW' : S.stopping===2? 'STOPPING…' : 'STOP';
   const on=S.boxes.filter(x=>x.on && (x.state||'todo')==='todo').length, retro = S.settings.lato==='retro';   // (4.57) solo quelle non ancora fatte
   $('#kPrevLbl').textContent = jobMode==='docs'? 'MAKE PDF' : 'PREVIEW ONLY';
@@ -3492,7 +3513,10 @@ function paintDevs(r, note, found, fresh){
     const b=document.createElement('button'); b.className='dev '+d.backend+((cur.backend===d.backend && (d.backend==='cartella' || (cur.id||'')===(d.id||'')))?' cur':'');
     b.innerHTML=`<div class="tag">${label[d.backend]}</div><div class="tx"><b></b><span>${desc[d.backend]}</span></div><div class="ck"></div>`;
     if(d.sperimentale) b.querySelector('span').textContent=desc[d.backend]+' · EXPERIMENTAL driver on Windows ('+(d.id||'').split(':')[0]+'): never tested with a real scanner yet';
-    b.querySelector('b').textContent=(d.name||label[d.backend]) + (found && devMode==='first' && d.backend!=='cartella' && ix===0 ? '  ← found' : '');
+    const name=b.querySelector('b');
+    name.textContent=d.name||label[d.backend];
+    if(d.backend==='cartella' && d.name===DEV_FOLDER.name) name.dataset.tr='';
+    if(found && devMode==='first' && d.backend!=='cartella' && ix===0) name.insertAdjacentHTML('beforeend','  <span data-tr>← found</span>');
     b.onclick=async()=>{ clunk(); await post('/api/scanner',{backend:d.backend,id:d.id,name:d.name}); const first=devMode==='first'; closeDevs();
       if(first && d.backend!=='cartella') setMsg('Ready: place your photos on the glass, close the lid and press SCAN ALL.') };
     box.appendChild(b);
@@ -3587,6 +3611,7 @@ async function loadSane(box, tok, fresh){
 let devMode='';
 function openDevs(mode, why){ if(!mode&&panVa('devm',{})) return;      // (5.34) il benvenuto e "scanner sparito" sempre in SCN
   devMode=mode||'';
+  $('#devTtl').toggleAttribute('data-tr',mode==='first'||mode==='lost');
   $('#devTtl').textContent = mode==='first' ? 'WELCOME' : mode==='lost' ? 'SCANNER NOT FOUND' : 'SCANNER';
   $('#devSub').textContent = mode==='first' ? 'pick your scanner, I\'ll handle the rest'
                            : mode==='lost' ? 'switch it back on and press SEARCH AGAIN, or choose another option below' : 'any brand, any model';
@@ -4197,7 +4222,7 @@ function paintSettings(){ paintBit();
   document.querySelectorAll('.tog[data-k]').forEach(t=>t.classList.toggle('on', !!S.settings[t.dataset.k]));
   // (4.54) lo scontorno solo con PNG e TIFF: con JPEG / JXL il riquadro si salva com'e' (CUT bloccato su off)
   const noCut = !['png','tiff'].includes(S.settings.formato||'png') && S.settings.taglio!=='vetro', swc=$('#swCut');      // (5.34) WHOLE: con ogni formato
-  if(swc){ swc.classList.toggle('lock', noCut); swc.title = noCut? 'CUT is off with JPEG and JPEG XL: no transparency, so nothing is cut out, the box on the glass is saved as it is. Choose PNG or TIFF in FILE to cut.' : swc.dataset.t0 || swc.title; if(!swc.dataset.t0 && !noCut) swc.dataset.t0=swc.title }
+  if(swc){ if(!swc.dataset.t0) swc.dataset.t0=SCN_I18N.sourceAttr(swc,'title'); swc.classList.toggle('lock', noCut); swc.title = noCut? 'CUT is off with JPEG and JPEG XL: no transparency, so nothing is cut out, the box on the glass is saved as it is. Choose PNG or TIFF in FILE to cut.' : swc.dataset.t0 }
   document.querySelectorAll('.sw').forEach(sw=>{ if(!sw.dataset.k) return;
     const v= sw.dataset.k==='medium'? medium() : (sw.id==='swCut' && noCut)? 'off' : String(S.settings[sw.dataset.k]);
     sw.querySelectorAll('.opt').forEach(l=>l.classList.toggle('act', l.dataset.v===v || (v==='instant' && l.dataset.v==='on')));      // (5.32) INSTANT = il taglio normale, piu' le istantanee
@@ -4772,10 +4797,10 @@ $('#cmpFlip').onclick=()=>{ if(cmpMode==='compare') cmpSet(cmpPos>.5?0:1); else 
 $('#cmpSpots').onclick=()=>{ const on=$('#cmpView').classList.toggle('spots'); $('#cmpSpots').textContent=on?'HIDE SPOTS':'SHOW SPOTS' };
 /* (5.33) RULLINI E LUT: ogni riquadro e' la foto aperta con quei colori. "lut:Nome" vale anche come preset, nelle scansioni e sulle foto scelte */
 let LUTS=[]; const lutApi=b=>fetch('/api/lut',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>null), lutNome=n=>n&&n.startsWith('lut:')? n.slice(4) : n||'';
-function lutPaint(){ const e=xpE(), l=e&&e.lut; $('#xpLutN').textContent=l? l.nome : SCN_I18N.t('choose a film'); $('#xpLutN').classList.toggle('notr',!!l); $('#xpLutQ').hidden=!l; $('#xpLutR').classList.toggle('off',!l);
+function lutPaint(){ const e=xpE(), l=e&&e.lut; $('#xpLutN').textContent=l? l.nome : 'choose a film'; $('#xpLutN').classList.toggle('notr',!!l); $('#xpLutQ').hidden=!l; $('#xpLutR').classList.toggle('off',!l);
   const on=!$('#xpLutG').hidden; $('#xpLutB').classList.toggle('on',on); $('#xpLutB').setAttribute('aria-expanded',on); $('#xpLutG').querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===(l? l.nome : ''))) }
-function lutGriglia(){ const una=(n,mio)=>`<div class="lutc"><button data-l="${nomeEsc(n)}" title="${nomeEsc(n)}"><img alt="" data-i="${nomeEsc(n)}"><span>${nomeEsc(n)}</span></button>${mio?`<button class="lx" data-x="${nomeEsc(n)}" title="${nomeEsc(SCN_I18N.t('Take this LUT out of the list. The photos that use it stay as they are.'))}">✕</button>`:''}</div>`;
-  $('#xpLutG').innerHTML=LUTS.map(g=>`<div class="lutt">${nomeEsc(SCN_I18N.t(g.gruppo))}</div><div class="lutr notr">${g.nomi.map(n=>una(n,g.gruppo==='yours')).join('')}</div>`).join(''); lutPaint() }
+function lutGriglia(){ const una=(n,mio)=>`<div class="lutc"><button data-user-title data-l="${nomeEsc(n)}" title="${nomeEsc(n)}"><img alt="" data-i="${nomeEsc(n)}"><span>${nomeEsc(n)}</span></button>${mio?`<button class="lx" data-x="${nomeEsc(n)}" title="${nomeEsc('Take this LUT out of the list. The photos that use it stay as they are.')}">✕</button>`:''}</div>`;
+  $('#xpLutG').innerHTML=LUTS.map(g=>`<div class="lutt">${nomeEsc(g.gruppo)}</div><div class="lutr notr">${g.nomi.map(n=>una(n,g.gruppo==='yours')).join('')}</div>`).join(''); lutPaint() }
 /* (5.34) i provini arrivano tutti insieme e si tengono: riaprire l'elenco sulla stessa foto con gli stessi valori non chiede niente. LUTK = di che cosa sono quelli che si vedono */
 let LUTK='', LUTT=null; const lutChiave=()=>{ const p=JSON.parse(JSON.stringify(RP.p)), e=p.esperto||{}; for(const k of ['lut','nitidezza','raggio','soglia','tipo']) delete e[k]; return RP.name+JSON.stringify(p) };
 async function lutApri(on){ $('#xpLutG').hidden=!on; lutPaint(); if(!on||!RP.p) return; const chi=RP.name, k=lutChiave(); if(k===LUTK) return;
@@ -5299,7 +5324,11 @@ $('#bUsb').onclick=()=>{ click(1500,.02); post('/api/always') };
   // (5.32) la stessa scelta nella finestra SETTINGS
   const sl = $('#setLang'), paint2 = () => { paint(); sl.innerHTML = Object.entries(I.LANGS).map(([c, n]) => `<div class="opt${c===I.lang?' act':''}" data-v="${c}"><i></i>${n}</div>`).join(''); if (window.mdlPaint) mdlPaint() };
   sl.onclick = e => { const o = e.target.closest('.opt'); if (o) { e.stopPropagation(); click(1500,.02); I.set(o.dataset.v) } };
-  paint2(); I.onchange = paint2;
+  paint2(); I.onchange = () => {
+    paint2();
+    if(SEL.size) selPaint();
+    document.querySelectorAll('#logBody [data-day]').forEach(b=>b.nextElementSibling.textContent=logFmtDay(b.dataset.day));
+  };
   const close = () => { m.hidden = true };
   b.onclick = e => { e.stopPropagation(); if (!m.hidden) return close(); paint(); const r = b.getBoundingClientRect();
     m.hidden = false; m.style.top = (r.bottom) + 'px'; m.style.left = Math.max(4, Math.min(innerWidth - m.offsetWidth - 4, r.left)) + 'px' };
@@ -5313,7 +5342,7 @@ async function outPaint(){
     const same = j.next === j.now;
     for (const [v, r] of OUTV){
       $(v).textContent = same ? j.now : (j.now + '  →  ' + j.next);
-      $(v).title = same ? '' : SCN_I18N.t('used from the next start of SCN');
+      $(v).title = same ? '' : 'used from the next start of SCN';
       $(v).style.color = j.failed ? 'var(--red)' : '';
       $(r).disabled = !j.chosen;
     }
@@ -5345,21 +5374,21 @@ let IP=null, IPQ=0; const SEL=new Set();
 const chiama=u=>b=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>null), ipApi=chiama('/api/iptc'), ritApi=chiama('/api/ritocco');
 const ipEl=()=>[...document.querySelectorAll('#ipForm [data-f]')], ipTesto=(f,v)=>Array.isArray(v)? v.join(f==='creator'||f==='organisations'? '; ' : ', ') : v||'', ordina=P=>Object.keys(P||{}).sort((a,b)=>a.localeCompare(b));
 const ipNomi=()=>[...new Set([...document.querySelectorAll('.card')].map(c=>nomeId(c.dataset.n)).filter(Boolean))], ipU=t=>t.toLocaleLowerCase();
-for(const e of ipEl()) e.dataset.ph=e.getAttribute('placeholder')||'';
+for(const e of ipEl()) e.dataset.ph=SCN_I18N.sourceAttr(e,'placeholder');
 function ipMsg(t,ko,undo){ const m=$('#ipMsg'); m.textContent=t||''; m.style.color=ko?'var(--red)':''; $('#ipUndo').hidden=!undo }
 /* le etichette adesso: quelle che c'erano, piu' le nuove, meno le tolte. n = in quante foto */
 function ipEtOra(){ if(!IP) return []; const T=IP.nomi.length, o=IP.etichette.filter(([t])=>!IP.meno.has(t)).map(([t,n])=>[t, IP.piu.has(t)? T : n]); for(const t of IP.piu) if(!IP.etichette.some(x=>x[0]===t)) o.push([t,T]); return o }
 function ipEtPaint(){ const T=IP? IP.nomi.length : 0, o=ipEtOra(), gia=new Set(o.map(x=>ipU(x[0])));
-  $('#ipEt').innerHTML=o.map(([t,n])=>`<span class="et${n<T?' meta':''}">${n<T? `<button data-piu="${nomeEsc(t)}" title="${nomeEsc(SCN_I18N.t('Only on some of these photos. Click: put it on all of them'))}">${nomeEsc(t)} ${n}/${T}</button>` : `<span>${nomeEsc(t)}</span>`}<button class="x" data-via="${nomeEsc(t)}" title="${nomeEsc(SCN_I18N.t('Remove this label'))}">✕</button></span>`).join('');
+  $('#ipEt').innerHTML=o.map(([t,n])=>`<span class="et${n<T?' meta':''}">${n<T? `<button data-piu="${nomeEsc(t)}" title="${nomeEsc('Only on some of these photos. Click: put it on all of them')}">${nomeEsc(t)} ${n}/${T}</button>` : `<span>${nomeEsc(t)}</span>`}<button class="x" data-via="${nomeEsc(t)}" title="${nomeEsc('Remove this label')}">✕</button></span>`).join('');
   const q=ipU($('#ipEtN').value.trim()); $('#ipEtS').innerHTML=(LOG&&LOG.etichette||[]).filter(t=>!gia.has(ipU(t))&&(!q||ipU(t).includes(q))).slice(0,q?12:8).map(t=>`<button data-piu="${nomeEsc(t)}">+ ${nomeEsc(t)}</button>`).join('') }
 function ipEtMetti(t){ if(!IP) return; for(let x of String(t).split(/[;,]/)){ x=x.replace(/\s+/g,' ').trim().slice(0,200); if(!x) continue; const v=IP.etichette.map(e=>e[0]).concat([...IP.piu],LOG&&LOG.etichette||[]).find(e=>ipU(e)===ipU(x)); x=v||x; IP.meno.delete(x); if(!IP.etichette.some(([e,n])=>e===x&&n===IP.nomi.length)) IP.piu.add(x) } ipMsg(''); ipEtPaint(); ipTasto() }
 function ipEtVia(t){ if(!IP) return; IP.piu.delete(t); if(IP.etichette.some(e=>e[0]===t)) IP.meno.add(t); ipMsg(''); ipEtPaint(); ipTasto() }
 function ipCambi(){ if(!IP) return null; const campi={}; for(const e of ipEl()) if(e.value!==IP.come[e.dataset.f]) campi[e.dataset.f]=e.value; const c={campi,piu:[...IP.piu],meno:[...IP.meno]}; return Object.keys(campi).length||c.piu.length||c.meno.length? c : null }
 function ipTasto(){ const n=IP? IP.nomi.length : 0; $('#ipSave').textContent=n>1? `save in ${n} photos` : 'save'; $('#ipSave').disabled=!ipCambi()&&!$('#ipEtN').value.trim(); for(const e of ipEl()) e.classList.toggle('nuovo', !!IP&&e.value!==IP.come[e.dataset.f]) }
 function ipPaint(j){ $('#ipNo').hidden=!!j; $('#ipSi').hidden=!j; if(!j){ IP=null; return } const n=j.nomi.length, V=LOG&&LOG.vis||[], i=V.indexOf(j.nomi[0]);
-  IP=Object.assign(j,{piu:new Set(),meno:new Set(),come:{}}); $('#ipQuali').textContent=n>1? SCN_I18N.t(`${n} photos`) : ((S.nomi||{})[j.nomi[0]]? S.nomi[j.nomi[0]]+' · ' : '')+j.nomi[0];
+  IP=Object.assign(j,{piu:new Set(),meno:new Set(),come:{}}); $('#ipQuali').classList.toggle('notr',n===1); $('#ipQuali').textContent=n>1? `${n} photos` : ((S.nomi||{})[j.nomi[0]]? S.nomi[j.nomi[0]]+' · ' : '')+j.nomi[0];
   $('#ipMini').innerHTML=j.nomi.slice(0,n>1?4:1).map(x=>`<img src="/thumb/${encodeURIComponent(x)}" alt="">`).join(''); $('#ipPrev').hidden=$('#ipNext').hidden=n>1; $('#ipPrev').disabled=i<=0; $('#ipNext').disabled=i<0||i>=V.length-1;
-  for(const e of ipEl()){ const f=e.dataset.f, mi=j.misti.includes(f); e.value=ipTesto(f,j.campi[f]); IP.come[f]=e.value; e.classList.toggle('auto', j.auto.includes(f)); e.placeholder=SCN_I18N.t(mi? 'different in each photo' : e.dataset.ph) }
+  for(const e of ipEl()){ const f=e.dataset.f, mi=j.misti.includes(f); e.value=ipTesto(f,j.campi[f]); IP.come[f]=e.value; e.classList.toggle('auto', j.auto.includes(f)); e.placeholder=mi? 'different in each photo' : e.dataset.ph }
   $('#ipEtN').value=''; ipEtPaint(); ipTasto() }
 async function ipCarica(){ const q=++IPQ, nomi=[...LSEL]; ipMsg(''); if(!nomi.length) return ipPaint(); const j=await ipApi({action:'leggi',nomi}); if(q!==IPQ) return; if(!j||!j.ok) return ipPaint(); ipPaint(j); if(!$('#ipForm').contains(document.activeElement)) $('#ipTab').scrollTop=0 }
 function ipRighe(j){ if(!LOG) return; if(j.tutte) LOG.etichette=j.tutte; for(const r of LOG.rows) if(r.side!=='back'){ const x=(j.righe||{})[r.n]; if(x){ r.tit=x[0]; r.tags=x[1] } } paintLog() }
@@ -5388,7 +5417,7 @@ $('#rpPsA').onclick=()=>{ if(!RP.p) return; click(1500,.02); rpPsNome($('#rpPsR'
 $('#rpPsS').onclick=async()=>{ if(!RP.p) return; const j=await ritApi({action:'salva',nome:$('#rpPsN').value,params:RP.p}); if(!j||!j.ok) return toast((j&&j.msg)||'NO ANSWER FROM THE APP'); RPU=j.nome; RPS=j.preset; rpPsNome(false); toast('PRESET SAVED') };
 $('#rpPsN').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter'){ e.preventDefault(); $('#rpPsS').click() } else if(e.key==='Escape') rpPsNome(false) });
 /* il preset delle nuove scansioni: riga PRESET tra i comandi. Spento quando SCN parte, il nome resta pronto */
-function ritMod(r){ S.rit=r||{}; const m=S.rit.modello||{}, on=!!m.attivo, n=lutNome(m.nome); $('#swPre').querySelectorAll('.opt').forEach(o=>o.classList.toggle('act',(o.dataset.v==='1')===on)); const e=$('#bPreN'); e.textContent=n||SCN_I18N.t('choose a preset'); e.classList.toggle('notr',!!n); $('#bPre').classList.toggle('scelto',!!n); $('#bPre').classList.toggle('on',on) }
+function ritMod(r){ S.rit=r||{}; const m=S.rit.modello||{}, on=!!m.attivo, n=lutNome(m.nome); $('#swPre').querySelectorAll('.opt').forEach(o=>o.classList.toggle('act',(o.dataset.v==='1')===on)); const e=$('#bPreN'); e.textContent=n||'choose a preset'; e.classList.toggle('notr',!!n); $('#bPre').classList.toggle('scelto',!!n); $('#bPre').classList.toggle('on',on) }
 async function ritAccendi(on,n){ const j=await ritApi({action:'modello',attivo:on,nome:n}); if(!j||!j.ok) return toast((j&&j.msg)||'NO ANSWER FROM THE APP'); ritMod(j) }
 $('#swPre').onclick=e=>{ const o=e.target.closest('.opt'); if(!o) return; e.stopPropagation(); click(1500,.02); const m=(S.rit||{}).modello||{}, on=o.dataset.v==='1'; if(on===!!m.attivo) return; if(on&&!m.nome){ $('#swPre').querySelectorAll('.opt').forEach(x=>x.classList.toggle('act',x===o)); return preMenu($('#bPre'),'nuove') } ritAccendi(on,m.nome||'') };
 /* ON senza un preset scelto: si accende e si apre l'elenco; se lo si chiude senza scegliere torna OFF */
@@ -5467,7 +5496,7 @@ $('#ctxM').addEventListener('keydown',e=>{ const B=[...$('#ctxM').querySelectorA
 for(const [t,f] of [['click',document],['scroll',$('#cards')],['wheel',$('#cards')]]) f.addEventListener(t,()=>{ $('#ctxM').hidden=true },{passive:true}); addEventListener('blur',()=>{ $('#ctxM').hidden=true });
 /* SELEZIONE delle foto pronte: il quadratino sulla foto, oppure Ctrl + clic; Shift = tutte quelle in mezzo */
 let SELU='';
-function selPaint(){ document.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',SEL.has(nomeId(c.dataset.n)))); $('#cards').classList.toggle('sel',!!SEL.size); $('#selBar').hidden=!SEL.size; const e=$('#selN'); e.textContent=SCN_I18N.t(`${SEL.size} selected`); if(e.scrollWidth>e.clientWidth) e.textContent=SEL.size }      // (5.34) colonna stretta: il numero, non "2…"
+function selPaint(){ document.querySelectorAll('.card').forEach(c=>c.classList.toggle('sel',SEL.has(nomeId(c.dataset.n)))); $('#cards').classList.toggle('sel',!!SEL.size); $('#selBar').hidden=!SEL.size; const e=$('#selN'); e.textContent=`${SEL.size} selected`; SCN_I18N.walk(e); if(e.scrollWidth>e.clientWidth) e.textContent=SEL.size }      // (5.34) colonna stretta: il numero, non "2…"
 function selVia(){ SEL.clear(); SELU=''; selPaint() }
 function selTocca(n,shift){ const id=nomeId(n); if(!id) return; const F=ipNomi(), a=F.indexOf(SELU), b=F.indexOf(id); if(shift&&a>=0) F.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>SEL.add(x)); else if(SEL.has(id)) SEL.delete(id); else SEL.add(id); SELU=id; selPaint() }
 $('#cards').addEventListener('click',e=>{ const c=e.target.closest('.card'), q=e.target.closest('.csel'); if(!c||!(q||e.target.closest('.ph')&&(e.ctrlKey||e.metaKey||e.shiftKey))) return; e.stopPropagation(); e.preventDefault(); click(1500,.02); selTocca(c.dataset.n,e.shiftKey) },true);
@@ -5480,7 +5509,7 @@ function fdPreso(j,soloMsg){ if(!j) return toast('NO ANSWER FROM THE APP'); if(j
 function fdStato(st){ if(!st||!$('#foldm2').classList.contains('on')) return; $('#fdFai').disabled=!!st.fase;
   $('#fdSt').textContent = st.fase? `copying · ${st.fatti} of ${st.totale}` : st.errore? 'error: '+st.errore : st.ultimo? `up to date at ${st.ultimo}` : ''; $('#fdSt').style.color = st.errore&&!st.fase? 'var(--red)' : '' }
 function fdPaint(){ if(!FD) return; const c=FD.cfg;
-  $('#fdOn').classList.toggle('spento',!c.attivo); $('#fdDest').textContent=FD.dest; $('#fdSic').textContent=c.sicurezza||SCN_I18N.t('none');
+  $('#fdOn').classList.toggle('spento',!c.attivo); $('#fdDest').textContent=FD.dest; $('#fdSic').classList.toggle('notr',!!c.sicurezza); $('#fdSic').textContent=c.sicurezza||'none';
   document.querySelector('#foldm2 [data-r=dest]').disabled=!c.dest; document.querySelector('#foldm2 [data-r=sicurezza]').disabled=!c.sicurezza;
   for(const [i,k] of [['fdNome','nome'],['fdTit','titolo'],['fdBk','parola_retro'],['fdSub','sotto'],['fdVuo','vuoto']]) if(document.activeElement!==$('#'+i)) $('#'+i).value=c[k]||'';
   const pre=$('#fdPre'), noto=[...pre.options].some(o=>o.value===c.sotto); if(document.activeElement!==$('#fdSub')) pre.value=noto&&pre.dataset.mio!=='1'? c.sotto : '*';
@@ -5491,7 +5520,7 @@ function fdPaint(){ if(!FD) return; const c=FD.cfg;
   if(!$('#fdCopie').contains(document.activeElement) || document.activeElement.tagName!=='INPUT') $('#fdCopie').innerHTML = (c.copie.length? `<div class="fdc h"><span>format</span><span>depth</span><span>resolution</span><span>subfolder</span><span></span></div>` : '') + c.copie.map((r,n)=>`<div class="fdc" data-n="${n}"><select class="cndin notr" data-c2="fmt" aria-label="format">${Object.keys(F).filter(k=>k!=='jxl'||FD.jxl).map(k=>`<option value="${k}"${k===r.fmt?' selected':''}>${F[k]}</option>`).join('')}</select>`+
     `<select class="cndin notr" data-c2="bit" title="48-bit: only for TIFF, and only for photos scanned at 48-bit"${r.fmt==='tiff'?'':' disabled'}><option value="8"${r.bit===8?' selected':''}>${B(8)}</option>${r.fmt==='tiff'? `<option value="16"${r.bit===16?' selected':''}>${B(16)}</option>` : ''}</select>`+
     `<select class="cndin" data-c2="dpi" title="Never enlarged: a photo scanned lower stays as it is. Film frames keep all their pixels."><option value="0">as scanned</option>${[1200,800,600,400,300,200,150,96,72].concat([1200,800,600,400,300,200,150,96,72,0].includes(r.dpi)?[]:[r.dpi]).map(d=>`<option value="${d}"${d===r.dpi?' selected':''}>${d} dpi</option>`).join('')}</select>`+
-    `<input class="cndin notr" data-c2="cart" value="${mdlEsc(r.cart)}" placeholder="${mdlEsc(SCN_I18N.t('same folder'))}" maxlength="120" spellcheck="false"><button data-via="${n}" title="Remove this copy. The files already made stay where they are.">✕</button></div>`).join('');
+    `<input class="cndin notr" data-c2="cart" value="${mdlEsc(r.cart)}" placeholder="${mdlEsc('same folder')}" maxlength="120" spellcheck="false"><button data-via="${n}" title="Remove this copy. The files already made stay where they are.">✕</button></div>`).join('');
   fdEs(FD.esempi); fdStato(FD.stato) }
 const fdEs=v=>{ $('#fdEs').innerHTML=(v||[]).map(x=>mdlEsc(x)).join('<br>') };
 const fdSalva=async cfg=>fdPreso(await fdApi('salva',{cfg}));
@@ -5556,7 +5585,7 @@ $('#setTema').onclick=()=>{ $('#bTema').click(); setTimeout(()=>{ $('#setTema').
 $('#setSnd').onclick=e=>{ const o=e.target.closest('.opt'); if(o && (o.dataset.v==='1')!==!!SOUND) $('#bSnd').click() };
 async function mdlLoad(){ try{ MDL=await (await fetch('/api/modelli')).json(); mdlPaint() }catch(e){} }
 window.mdlPaint=function(){ if(!MDL) return; const L=MDL.lavoro||{};
-  $('#mdlDir').textContent = MDL.cartella + (MDL.libero? ` · ${mdlGb(MDL.libero)} free` : ''); $('#mdlRst').disabled=!MDL.scelta;
+  $('#mdlDir').textContent = MDL.cartella + (MDL.libero? ' · '+SCN_I18N.t(`${mdlGb(MDL.libero)} free`) : ''); $('#mdlRst').disabled=!MDL.scelta;
   $('#mdlDir').style.color = MDL.staccata? 'var(--red)' : '';
   $('#mdlList').innerHTML = MDL.modelli.map(m=>{ const qui=L.id===m.id, coda=(L.coda||[]).includes(m.id);
     const st = qui? (L.fase==='controllo'? 'checking the file…' : L.totale? `downloading · ${mdlGb(L.fatti)} of ${mdlGb(L.totale)}` : 'downloading…') : coda? 'waiting' :
@@ -5582,7 +5611,14 @@ $('#mdlRst').onclick=async()=>{ click(1500,.02); mdlPreso(await mdlApi('reset'))
 (function(){
   const tip=$('#tip'); let cur=null, tm=null, mx=0, my=0;
   const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  function textOf(el){ if(el.hasAttribute('title')){ const t=el.getAttribute('title'); el.removeAttribute('title'); if(t) el.dataset.tip=t; else delete el.dataset.tip } return el.dataset.tip||'' }
+  function textOf(el){
+    if(el.hasAttribute('title')){
+      const t=SCN_I18N.sourceAttr(el,'title'); el.removeAttribute('title');
+      if(t) el.dataset.tip=t; else delete el.dataset.tip
+    }
+    const t=el.dataset.tip || '';
+    return el.hasAttribute('data-user-title') ? t : SCN_I18N.t(t)
+  }
   function place(){ const r=tip.getBoundingClientRect(); let x=mx+14, y=my+18; const M=cur&&cur.closest('.cmode'); if(M){ x=M.getBoundingClientRect().right+10; y=cur.getBoundingClientRect().top }   // (5.32) accanto ai tre tasti, mai sopra
     if(x+r.width>innerWidth-6) x=Math.max(6,mx-r.width-10); if(y+r.height>innerHeight-6) y=Math.max(6,my-r.height-12);
     tip.style.left=x+'px'; tip.style.top=y+'px' }
@@ -5674,15 +5710,15 @@ function rkPaint(){
     el.classList.toggle('dis', film || sw.classList.contains('off'));
   });
   const sw=rkSw('medium'); if(!sw) return;
-  const t0 = st.dataset.tip0 || (st.dataset.tip0 = sw.getAttribute('title')||sw.dataset.tip||'');
+  const t0 = SCN_I18N.sourceAttr(sw,'title');
   st.innerHTML = `<span class="rsl"${t0?` title="${rkEsc(t0)}"`:''}>${RK_LAB.medium}</span>` +
-    rkOpts(sw).map(o=>`<span class="opt${o.classList.contains('act')?' act':''}" data-v="${o.dataset.v}"${o.title?` title="${rkEsc(o.title)}"`:''}>${o.innerHTML}</span>`).join('');
+    rkOpts(sw).map(o=>`<span class="opt${o.classList.contains('act')?' act':''}" data-v="${o.dataset.v}"${SCN_I18N.sourceAttr(o,'title')?` title="${rkEsc(SCN_I18N.sourceAttr(o,'title'))}"`:''}>${o.innerHTML}</span>`).join('');
 }
 (function rkBuild(){
   const bank=$('#rbank'); if(!bank) return;
   document.querySelectorAll('#modMode .sw[data-k]').forEach(sw=>{
     const k=sw.dataset.k; if(k==='medium') return;
-    const el=document.createElement('div'), tip=sw.getAttribute('title')||sw.dataset.tip||'';
+    const el=document.createElement('div'), tip=SCN_I18N.sourceAttr(sw,'title');
     el.className='rk'; el.dataset.k=k; el.tabIndex=0; el.setAttribute('role','button'); el.setAttribute('aria-label', RK_LAB[k]||k);
     el.innerHTML=`<span class="rkl">${RK_LAB[k]||k}</span><span class="rkd"><svg viewBox="-30 -30 60 58" aria-hidden="true"></svg>`+
                  `<span class="kcap"><i class="kn"></i><i class="kf"></i><i class="kp"></i></span></span><span class="rkv"></span>`;
@@ -5762,15 +5798,17 @@ function pplFoot(){ const p=PPL||{}; const b=$('#pplScan');
   $('#pplProg').classList.toggle('run', !!p.running); $('#pplProg').classList.toggle('has', tot>0);
   $('#pplInfo').textContent = p.error? ('error: '+p.error) : p.running? `looking at the photos · ${p.done||0} of ${p.total||0}` :
     (p.foto? `${quanti(p.facce,'face')} in ${quanti(p.foto,'photo')}` : 'no photo looked at yet') + (p.da_fare? ` · ${p.da_fare} new to look at` : '');
-  b.textContent = p.running? 'stop' : (p.da_fare || !p.foto? (p.ready===false? 'find faces (first time: 39 MB download)' : 'find faces') : 'up to date');
-  b.disabled = !p.running && !p.da_fare && !!p.foto }
+  b.disabled = !p.running && !p.da_fare && !!p.foto;
+  b.toggleAttribute('data-tr',b.disabled);
+  b.textContent = p.running? 'stop' : b.disabled? 'up to date' : 'find faces';
+  if(!p.running && !b.disabled && p.ready===false) b.insertAdjacentHTML('beforeend',' <span data-tr>(first time: 39 MB download)</span>') }
 function pplRow(g){
   const fs = g.facce.slice(0, 26).map(f=>`<div class="pface" draggable="true" data-f="${f.id}" data-foto="${pplEsc(f.foto)}" title="${pplEsc(f.foto)} · click: open the photo · drag onto another group to move it"><img src="/volto/${f.id}.jpg" loading="lazy" alt="" onload="this.parentNode.classList.add('ok')" onerror="this.parentNode.classList.add('bad')"><span class="px"><button data-x="split" title="Not this person: gives this face a group of its own">≠</button><button data-x="noface" title="Not a face: remove it">✕</button></span></div>`).join('');
   const more = g.n>26? `<span class="pmore">+${g.n-26}</span>` : '';
   const fo = g.forse && PPL.gruppi.find(x=>x.id===g.forse.id);
-  const sug = fo? `<button class="pbtn hot" data-a="yes" data-b="${fo.id}" title="SCN thinks these two groups may be the same person (likeness ${g.forse.sim}). Look at the faces, then decide.">maybe the same as ${pplEsc(pplLabel(fo))} · merge</button><button class="pbtn" data-a="no" data-b="${fo.id}" title="Not the same person: SCN stops proposing these two together">not the same</button>` : '';
+  const sug = fo? `<button class="pbtn hot" data-a="yes" data-b="${fo.id}" title="SCN thinks these two groups may be the same person (likeness ${g.forse.sim}). Look at the faces, then decide."><span data-tr>maybe the same as</span> <span class="notr">${pplEsc(pplLabel(fo))}</span> · merge</button><button class="pbtn" data-a="no" data-b="${fo.id}" title="Not the same person: SCN stops proposing these two together">not the same</button>` : '';
   return `<div class="pg${pplFrom===g.id?' from':''}${pplFrom && pplFrom!==g.id?' pick':''}" data-g="${g.id}"><div class="pl">
-    <input value="${pplEsc(g.nome)}" placeholder="${pplEsc(pplLabel(g))} · write a name" spellcheck="false" maxlength="80">
+    <input value="${pplEsc(g.nome)}" placeholder="person ${pplEsc(g.id.slice(1))} · write a name" spellcheck="false" maxlength="80">
     <span class="pm">${g.n} face${g.n===1?'':'s'} · ${g.foto} photo${g.foto===1?'':'s'}</span>
     <div class="pa">${pplFrom===g.id? '<button class="pbtn" data-a="cancel">cancel</button>' : '<button class="pbtn" data-a="from" title="Then click the group this one belongs to">merge into…</button>'}${sug}</div></div>
     <div class="pf">${fs}${more}</div></div>` }
@@ -7184,7 +7222,7 @@ function anKey(e){ const k=e.key.toLowerCase(), c=e.ctrlKey||e.metaKey, fa=f=>{ 
   if(k==='delete'||k==='backspace') return fa(()=>anVia(anScelti())); if(k==='+'||k==='=') return fa(()=>anAzione('piu')); if(k==='-') return fa(()=>anAzione('menos'));
   if(k==='escape'){ if(AN.sel.size&&!S.busy){ AN.sel.clear(); anQui() } else if(AN.play) anFerma(); else $('#kStop').click() } }
 const AN_TIT={kScan:'SCAN FRAME: scans the field and puts the frame after the selected one · with FOLDER: takes the next file in the inbox · shortcut: Enter', kPrev:'PREVIEW: scans the whole glass quickly and shows it: place the field of the frame · with FOLDER: shows the next file in the inbox, without using it · shortcut: P'}, AN_TIT0={};
-const anTitoli=si=>{ for(const id in AN_TIT){ const b=$('#'+id), t=b.getAttribute('title')||b.dataset.tip||''; if(si){ if(t!==AN_TIT[id]) AN_TIT0[id]=AN_TIT0[id]||t; b.title=AN_TIT[id] } else if(AN_TIT0[id]) b.title=AN_TIT0[id] } };
+const anTitoli=si=>{ for(const id in AN_TIT){ const b=$('#'+id), t=SCN_I18N.sourceAttr(b,'title'); if(si){ if(t!==AN_TIT[id]) AN_TIT0[id]=AN_TIT0[id]||t; b.title=AN_TIT[id] } else if(AN_TIT0[id]) b.title=AN_TIT0[id] } };
 /* lo schermo in alto: ogni scheda ha i suoi messaggi. Se lo scanner ha un problema, quello viene prima */
 function anMsg(){ const g=S.msgDi, f=S.device&&S.device.backend==='cartella', m= g&&g[1]&&g[1]!=='ok'&&S.health!=='pronto'? g : AN.msg||[f? 'Save a scan in the inbox folder: it becomes the next frame.' : 'Press PREVIEW to place the field, then SCAN FRAME.','ok']; S.msgBase=m[0]; setMsg(m[0],m[1]) }
 function anEntra(){ AN.dentro=true; if(document.activeElement&&document.activeElement.closest('#jobSw')) document.activeElement.blur(); /* qui si usano i tasti: la scheda col fuoco sembrerebbe spenta */ anTitoli(true); anGriPoi(); anApi({action:'scheda',on:true}); anMsg(); anPaint(); anCarte(); anRicarica(AN.st? AN.st.nome : null).then(anRiconosci) }
