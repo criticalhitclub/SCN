@@ -575,7 +575,7 @@ svg.ov{position:absolute;inset:0;width:100%;height:100%}
 .mfoot button:active{transform:translate(3px,3px);box-shadow:none}
 .loading{grid-column:1/-1;padding:60px 0;text-align:center;font-weight:800;letter-spacing:.2em;font-size:12px}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);display:none;background:var(--ink);color:var(--orange);font:700 12px var(--mono);padding:10px 14px;border:2px solid var(--orange);box-shadow:5px 5px 0 #000}
-.toast.on{display:block}
+.toast.on{display:block;max-height:60vh;overflow:auto;user-select:text}
 .crashn{position:fixed;left:16px;bottom:16px;z-index:8000;display:flex;align-items:stretch;background:var(--ink);color:#fff;border:2px solid #000;box-shadow:5px 5px 0 #000;font:700 12px var(--mono)}   /* (5.0) */
 .crashn span{padding:10px 12px;border-left:6px solid #e6332a}.crashn button{border:0;border-left:2px solid #000;padding:0 14px;font:800 11px var(--mono);letter-spacing:.08em;cursor:pointer;background:#e6332a;color:#fff}
 .crashn button.cx{background:var(--ink);color:#fff}.crashn button:hover{background:#fff;color:#000}
@@ -3095,7 +3095,7 @@ html.solo[data-pan=aned] .chassis{display:block!important;border:0;box-shadow:no
     <div class="mfoot"><span class="t" id="labState"></span><div class="right"><span class="lconf" id="labConf"></span><button id="labWeak" title="Zoom on the next stretch where SCN is not sure about the edge">next weak spot</button><button id="labReset" title="Everything back to the standard engine">reset all</button><button id="labApply" class="pri" title="Cut this photo again with these settings. The file as it was is kept in {@before_recut}. The settings stay with this photo.">apply to this photo</button></div></div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 <div class="tip" id="tip"></div>
 <div class="loupe" id="loupe"><canvas id="loupeC"></canvas><span class="lz" id="loupeZ">3×</span></div>
 <svg width="0" height="0" style="position:absolute"><filter id="ftemp" color-interpolation-filters="sRGB"><feColorMatrix id="ftempM" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></svg>
@@ -3175,8 +3175,9 @@ function rotPaint(name, im, anim){ const deg=(ROTQ[name]||[]).reduce((a,b)=>a+b,
   im.style.transition=anim? 'transform .12s ease-out' : 'none'; im.style.transform=deg? `rotate(${deg}deg)` : '' }
 function rotOptimistic(name, k){ (ROTQ[name]=ROTQ[name]||[]).push(k===1? -90 : k===3? 90 : 180);
   document.querySelectorAll(`.card[data-n="${CSS.escape(name)}"] .ph img`).forEach(im=>rotPaint(name, im, true)) }
+function postRisposta(path,body){ return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}) }
 async function post(path, body={}){
-  try{ const r = await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); return r.ok }
+  try{ const r = await postRisposta(path,body); return r.ok }
   catch(e){ toast('NO ANSWER FROM THE APP'); return false }
 }
 /* (5.29) avviso di aggiornamento: una volta per avvio; DOWNLOAD apre lo zip giusto nel browser */
@@ -5007,7 +5008,7 @@ function paintArc(){ arcAllPaint(); const c=$('#cards'), gia=cardGia(), su=c.scr
   const fr=document.createDocumentFragment(); items.forEach(r=>{ const el=cardUsa(r,gia); el.classList.add('arc'); el.style.animation='none'; fr.appendChild(el) }); c.appendChild(fr); chkSep(); selPaint(); if(c.scrollTop!==su) c.scrollTop=su }
 
 /* scelta manuale del fronte per i retro incerti */
-const jpost=(u,d)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(r=>r.json()).catch(()=>null);
+const jpost=(u,d)=>postRisposta(u,d).then(r=>r.json()).catch(()=>null);
 let pickBack=null, pickChoice=null;
 async function confirmPick(){
   if(!pickBack||!pickChoice||$('#pickOk').disabled) return; clunk();
@@ -5459,7 +5460,31 @@ function ctxApri(e,c){ const n=c.dataset.n, id=nomeId(n)===n? n : '', tante=!!id
 async function ctxFai(a){ const {c,n,N,tante,x,y}=CTX, id=nomeId(n), su=q=>{ const b=c.querySelector(q); if(b) b.click() };
   if(a==='apri') post('/api/open',{name:n}); else if(a==='edit') openCmp(n); else if(a==='dritta') openCmp(n,'straighten'); else if(a==='dati') openLog(N); else if(a==='nome') nomeEdit(c.querySelector('.cnw')); else if(a==='taglio') su('.rc'); else if(a==='leggi'){ if(!tante) su('.ai'); else jpost('/api/reanalyse',{nomi:N}).then(j=>toast(j&&j.ok? `READING ${N.length} PHOTOS AGAIN` : 'THE READER IS OFF: CHOOSE ONE IN SCANNER')) } else if(a==='retro') openPick(n); else if(a==='fronte') su('.sw2'); else if(a==='scegli') selTocca(n,false); else if(a==='via') delChiedi(N); else if(a==='anima') anDaFoto(N);
   else if(a==='preset'){ if(!tante){ SEL.clear(); SEL.add(id); SELU=id; selPaint() } preMenu({getBoundingClientRect:()=>({left:x,top:y,bottom:y,right:x,width:0,height:0})},'sel') }
-  else if(a==='sx'||a==='dx'){ const k=a==='sx'? 1 : 3; if(!tante) return su(`[data-k="${k}"]`); toast(`ROTATING ${N.length} PHOTOS…`); for(const q of N){ const w=[...document.querySelectorAll('.card')].find(z=>z.dataset.n===q); await post('/api/rotate',{name:w? w.dataset.n : q,k}) } toast('DONE') } }
+  else if(a==='sx'||a==='dx'){ const k=a==='sx'? 1 : 3; if(!tante) return su(`[data-k="${k}"]`); return giraScelte(N,k) } }
+let giroInCorso=0;
+async function giraScelte(nomi,k){
+  if(giroInCorso) return toast(`ROTATING ${giroInCorso} PHOTOS…`);
+  giroInCorso=nomi.length; toast(`ROTATING ${nomi.length} PHOTOS…`);
+  const fallite=new Set(), incerte=[];
+  for(const name of nomi){
+    try{
+      const r=await postRisposta('/api/rotate',{name,k});
+      // 400 e 404 precedono la rotazione. Un 500 o una risposta persa possono arrivare dopo la scrittura.
+      if(r.status===400||r.status===404) fallite.add(name);
+      else if(!r.ok||(await r.json()).ok!==true) incerte.push(name);
+    }catch{ incerte.push(name) }
+  }
+  giroInCorso=0;
+  if(!fallite.size&&!incerte.length) return toast('DONE');
+  // Lascia da riprovare solo gli errori certi. Non ripristinare una selezione cambiata nel frattempo.
+  for(const name of nomi) if(!fallite.has(name)) SEL.delete(name);
+  if(!SEL.has(SELU)) SELU=SEL.values().next().value||'';
+  selPaint();
+  const msg=[`ROTATED ${nomi.length-fallite.size-incerte.length} OF ${nomi.length} PHOTOS`];
+  if(fallite.size) msg.push(`NOT ROTATED (${[...fallite].join(', ')})`);
+  if(incerte.length) msg.push(`UNCONFIRMED, CHECK BEFORE ROTATING AGAIN (${incerte.join(', ')})`);
+  toast(msg.map(SCN_I18N.t).join(' · '),12000);
+}
 $('#cards').addEventListener('contextmenu',e=>{ const c=e.target.closest('.card'); if(!c||e.target.closest('input')) return; e.preventDefault(); e.stopPropagation(); $('#preM').hidden=true; click(1500,.02); ctxApri(e,c) });
 $('#ctxM').onclick=e=>{ e.stopPropagation(); const b=e.target.closest('button'); if(!b) return; click(1500,.02); $('#ctxM').hidden=true; ctxFai(b.dataset.a) };
 $('#ctxM').addEventListener('contextmenu',e=>e.preventDefault());
