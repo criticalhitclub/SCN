@@ -5611,7 +5611,11 @@ document.addEventListener('keydown',e=>{
   if(modalOpen()) return;                                     // (4.55) laboratorio e altre finestre: niente scansione
   if(jobMode==='anim') return anKey(e);                       // (5.33) i suoi tasti
   if(e.key==='Delete'&&SEL.size){ e.preventDefault(); return delChiedi([...SEL]) }
-  if(e.key==='Enter'||e.key===' '){ e.preventDefault(); if(e.repeat) return; if(!S.busy){ press($('#kScan')); $('#kScan').click() } }
+  if(e.key==='Enter'||e.key===' '){
+    // Invio e spazio attivano il controllo a fuoco, per esempio il quadratino sulla foto.
+    if(e.defaultPrevented||e.target.isContentEditable||e.target.closest?.('button,a[href],select,textarea,summary,[tabindex]')) return;
+    e.preventDefault(); if(e.repeat) return; if(!S.busy){ press($('#kScan')); $('#kScan').click() }
+  }
   else if(e.key==='Escape'){ if(SEL.size&&!S.busy) selVia(); else $('#kStop').click() }
   else if(e.key==='p'||e.key==='P'){ if(!S.busy){ press($('#kPrev')); $('#kPrev').click() } }
 });
